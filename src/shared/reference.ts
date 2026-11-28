@@ -51,6 +51,7 @@ export const INDICATORS: [string, string, string, string, string | null][] = [
   ["bank_capital_assets","Banking sector capital to assets","%","banking","FB.BNK.CAPA.ZS"],
   ["bank_car","Banking sector capital adequacy (CAR)","%","banking",null],
   ["bank_npl","Banking sector non-performing loans","%","banking","FB.AST.NPER.ZS"],
+  ["bank_cet1","Banking sector CET1 ratio","%","banking",null],
   ["bank_liquid_assets","Banking system liquid assets ratio","%","banking",null],
   ["capital_controls","Capital controls (0 open - 1 strict)","index","institutional",null],
   ["foreign_ownership_restrictions","Foreign ownership restrictions (0 none - 1 strict)","index","institutional",null],
@@ -61,7 +62,14 @@ export const INDICATORS: [string, string, string, string, string | null][] = [
 /** Indicators counted when assigning a coverage tier. */
 export const CORE_INDICATORS = ["gdp_nominal","gdp_growth","inflation","unemployment","gov_debt_gdp","fiscal_balance_gdp","current_account_gdp","fx_reserves_months","gov_yield_10y","bank_car","bank_npl","gov_effectiveness","rule_of_law"];
 
-/** Scheme names and sites are unverified reference pointers; limits are deliberately left empty. */
+/** Headline limits per depositor per institution, checked 2026-11-28. EU members: EUR 100,000 or national equivalent. */
+export const DEPOSIT_LIMITS: Record<string, [number, string]> = {
+  USA: [250000, "USD"], GBR: [120000, "GBP"], CAN: [100000, "CAD"], AUS: [250000, "AUD"], SGP: [100000, "SGD"], HKG: [800000, "HKD"],
+  CHE: [100000, "CHF"], NOR: [2000000, "NOK"], JPN: [10000000, "JPY"],
+  ...Object.fromEntries(["DEU","FRA","NLD","LUX","SWE","DNK","IRL","BEL","AUT","ITA","ESP"].map((c) => [c, [100000, "EUR"] as [number, string]])),
+};
+
+/** Scheme names and sites are reference pointers. */
 export const DEPOSIT_SCHEMES: Record<string, [string, string]> = {
   USA: ["FDIC deposit insurance", "https://www.fdic.gov"], GBR: ["Financial Services Compensation Scheme", "https://www.fscs.org.uk"],
   DEU: ["Entschädigungseinrichtung deutscher Banken (EdB)", "https://www.edb-banken.de"], FRA: ["Fonds de Garantie des Dépôts et de Résolution", "https://www.garantiedesdepots.fr"],

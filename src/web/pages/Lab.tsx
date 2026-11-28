@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api, useApp, useData, withSim } from "../lib/api.ts";
+import { api, useApp, useData } from "../lib/api.ts";
 import { num, pct } from "../lib/format.ts";
 import { Card, ClassBadge, Field, Page, Select, SimTag, State, Table, Tabs } from "../components/ui.tsx";
 import { Chart, lineOption } from "../components/Chart.tsx";
@@ -153,7 +153,7 @@ function Converter() {
 }
 
 function Backtest() {
-  const { meta, prefs } = useApp();
+  const { meta } = useApp();
   const [f, setF] = useState({ base: "USD", foreign: "AUD", threshold: 1, switchCost: 0.2 });
   const [result, setResult] = useState<any>();
   const [error, setError] = useState("");
@@ -162,7 +162,7 @@ function Backtest() {
     e.preventDefault();
     setError("");
     try {
-      setResult(await api(withSim("/calc/backtest", prefs.includeSimulated), { method: "POST", body: { base: f.base, foreign: f.foreign, threshold: f.threshold / 100, switchCost: f.switchCost / 100 } }));
+      setResult(await api("/calc/backtest", { method: "POST", body: { base: f.base, foreign: f.foreign, threshold: f.threshold / 100, switchCost: f.switchCost / 100 } }));
     } catch (err) {
       setResult(undefined);
       setError((err as Error).message);

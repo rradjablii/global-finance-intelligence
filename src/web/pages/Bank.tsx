@@ -30,7 +30,7 @@ export default function Bank() {
     ["Classification", b.classification], ["International presence", b.international_presence], ["Foreign customers", b.foreign_customers],
   ];
   return (
-    <Page title={b.name} subtitle={<><ClassBadge value={b.data_class} /> {b.data_class === "simulated" && "Fictional institution for development."}</>} actions={<SaveButton type="bank" id={b.id} label={b.name} />}>
+    <Page title={b.name} subtitle={<><ClassBadge value={b.data_class} />{b.source_url && <> <a className="underline" href={b.source_url} target="_blank" rel="noreferrer">Source</a></>}</>} actions={<SaveButton type="bank" id={b.id} label={b.name} />}>
       <div className="grid xl:grid-cols-3 gap-3">
         <Card title="Institution">
           <dl>{info.map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-b border-line/60 py-1"><dt className="text-muted">{k}</dt><dd className="text-right break-all">{v || "not recorded"}</dd></div>)}</dl>

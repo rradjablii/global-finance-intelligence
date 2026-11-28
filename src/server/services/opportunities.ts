@@ -166,7 +166,7 @@ function borrowing(ctx: Context, a: Assumptions) {
   for (const p of ctx.products) {
     if (!LOAN_CATEGORIES.includes(p.category)) continue;
     const skip = (reason: string) => excluded.push({ productId: p.id, name: `${p.issuer_name} · ${p.name}`, reason });
-    if (p.interest_rate === null || !p.maturity_months) { skip("Rate or term missing"); continue; }
+    if (p.interest_rate === null) { skip("Rate missing"); continue; }
     if ((p.category === "business_loan") !== (a.customerType === "business")) { skip("Different customer type"); continue; }
     const eligibility = eligibilityOf(p, a);
     if (eligibility === "not_eligible") { skip("Not eligible"); continue; }
@@ -176,13 +176,15 @@ function borrowing(ctx: Context, a: Assumptions) {
     const fx = ctx.market.fxStats(a.baseCurrency, p.currency_code);
     if (!spot || !fx) { skip("No exchange-rate history for this currency"); continue; }
     const principal = Math.max(p.min_amount ?? 0, Math.min(a.amount / spot.value, p.max_amount ?? Infinity));
-    const loan = amortize({ principal, annualRate: p.interest_rate, months: p.maturity_months, upfrontFees: p.upfront_fee ?? 0 });
-    if (loan.effectiveAnnualCost === null) { skip("Effective cost cannot be computed"); continue; }
-    let cost = loan.effectiveAnnualCost;
+    // Without a published term only the rate's effective annual equivalent can be stated.
+    const loan = p.maturity_months ? amortize({ principal, annualRate: p.interest_rate, months: p.maturity_months, upfrontFees: p.upfront_fee ?? 0 }) : null;
+    const base = loan ? loan.effectiveAnnualCost : aprToApy(p.interest_rate, "monthly");
+    if (base === null) { skip("Effective cost cannot be computed"); continue; }
+    let cost = base;
     const classes: (string | undefined)[] = [p.data_class];
     if (foreign) {
       classes.push(fx.dataClass);
-      cost += a.fxCost / (p.maturity_months / 12);
+      cost += a.fxCost / ((p.maturity_months ?? 12) / 12);
       if (a.hedge) {
         const f = impliedForward(ctx, a, p.currency_code, spot.value, 1);
         if (!f) { skip("Cannot estimate hedge: policy rate missing"); continue; }
@@ -196,15 +198,16 @@ function borrowing(ctx: Context, a: Assumptions) {
       id: `borrow:${p.id}`, kind: "borrow", title: `${p.issuer_name} · ${p.name}`, productId: p.id, country: p.country_iso3,
       countryName: p.country_name, currency: p.currency_code, category: p.category, months: p.maturity_months, rateType: p.rate_type,
       headlineRate: p.interest_rate, effectiveCost: cost, riskAdjustedCost, eligibility, fxExposed, fxVolatility: foreign ? fx.volatility : 0,
-      monthlyPayment: loan.monthlyPayment, confidence: lowest(classes), containsSimulated: hasSim(...classes),
+      monthlyPayment: loan?.monthlyPayment ?? null, confidence: lowest(classes), containsSimulated: hasSim(...classes),
       warnings: [
         eligibility === "unknown" && "Eligibility not verified",
         "Credit approval, collateral and permitted use of funds are not modelled",
+        !loan && "Loan term and fees are not published: cost reflects the advertised rate only",
         fxExposed && "Debt in a foreign currency can grow in your base currency",
         p.rate_type === "floating" && "Floating rate",
       ].filter(Boolean),
       why: [
-        `Headline ${pct(p.interest_rate)}; effective annual cost including fees${foreign ? " and conversion" : ""} is ${pct(cost)} over ${p.maturity_months} months.`,
+        `Headline ${pct(p.interest_rate)}; effective annual cost${loan ? " including fees" : ""}${foreign ? " and conversion" : ""} is ${pct(cost)}${loan ? ` over ${p.maturity_months} months` : ""}.`,
         p.repayment_terms ?? "Repayment terms not stated.",
         fxExposed ? `Adding half of ${pct(fx.volatility)} FX volatility gives a risk-adjusted cost of ${pct(riskAdjustedCost)}.` : "No currency penalty applied.",
       ],
@@ -214,7 +217,8 @@ function borrowing(ctx: Context, a: Assumptions) {
 }
 
 function spreads(deps: any[], loans: any[]) {
-  const cheap = loans.slice(0, 15);
+  // Home loans are tied to a property purchase and cannot fund a deposit.
+  const cheap = loans.filter((l) => l.category !== "mortgage").slice(0, 15);
   const rich = [...deps].sort((x, y) => y.netReturn - x.netReturn).slice(0, 15);
   const out: any[] = [];
   for (const l of cheap)
@@ -227,7 +231,7 @@ function spreads(deps: any[], loans: any[]) {
         containsSimulated: l.containsSimulated || d.containsSimulated, confidence: Math.min(l.confidence, d.confidence),
         warnings: [
           "Theoretical spread, not guaranteed profit",
-          l.months !== d.months && `Maturity mismatch: loan ${l.months}M vs deposit ${d.months}M`,
+          l.months && l.months !== d.months && `Maturity mismatch: loan ${l.months}M vs deposit ${d.months}M`,
           (l.fxExposed || d.fxExposed) && "Unhedged currency risk",
           l.category !== "business_loan" && "Consumer loan terms commonly restrict using proceeds for investment",
           (l.eligibility === "unknown" || d.eligibility === "unknown") && "Eligibility not verified",

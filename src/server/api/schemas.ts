@@ -18,6 +18,15 @@ export const assumptionsSchema = z.object({
   fundingMargin: num(0, 0.5).default(DEFAULT_ASSUMPTIONS.fundingMargin),
 });
 
+export const finderQuery = z.object({
+  base: code3.default("USD"),
+  basis: z.enum(["bank", "policy", "interbank"]).default("bank"),
+  margin: num(0, 0.5).default(0.01),
+  amount: num(1, 1e12).default(100_000),
+  borrow: code3.optional(),
+  deposit: code3.optional(),
+});
+
 export const productQuery = z.object({
   category: z.string().max(40).optional(),
   currency: code3.optional(),
@@ -77,5 +86,5 @@ export const itemSchema = z.object({
 export const reportSchema = z.object({ title: z.string().trim().min(1).max(150), workspaceId: z.string().max(80) });
 export const settingsSchema = z.object({
   baseCurrency: code3, residence: code3, customerType: z.enum(["individual", "business"]), amount: z.number().min(1).max(1e12),
-  taxRate: z.number().min(0).max(0.99), includeSimulated: z.boolean(),
+  taxRate: z.number().min(0).max(0.99),
 }).partial();

@@ -8,6 +8,7 @@ export interface Config {
   databaseUrl?: string;
   dataDir: string;
   allowFixtures: boolean;
+  autoFetch: boolean;
   adminToken?: string;
   fredApiKey?: string;
   port: number;
@@ -19,9 +20,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     production,
     databaseUrl: env.DATABASE_URL || undefined,
     dataDir: resolve(ROOT, env.GFI_DATA_DIR || ".data/pglite"),
-    // Fixtures are automatic only for local development on PGlite. A production
-    // run or any external database needs an explicit ALLOW_FIXTURES=true.
-    allowFixtures: env.ALLOW_FIXTURES ? env.ALLOW_FIXTURES === "true" : !production && !env.DATABASE_URL,
+    // The application ships no simulated data; only the test suite turns this on.
+    allowFixtures: false,
+    autoFetch: !production && env.AUTO_FETCH !== "false",
     adminToken: env.ADMIN_TOKEN || undefined,
     fredApiKey: env.FRED_API_KEY || undefined,
     port: Number(env.PORT || 5173),

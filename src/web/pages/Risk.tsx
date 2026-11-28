@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { api, useApp, useData, withSim } from "../lib/api.ts";
+import { api, useApp, useData } from "../lib/api.ts";
 import { pct, scoreColor, signed } from "../lib/format.ts";
 import { Card, Empty, Page, SaveButton, SimTag, State, Table, TierBadge } from "../components/ui.tsx";
 
@@ -16,7 +16,7 @@ export default function Risk() {
   useEffect(() => {
     if (!selected.length) return setStress(undefined);
     let live = true;
-    api(withSim("/risk/stress", prefs.includeSimulated), {
+    api("/risk/stress", {
       method: "POST",
       body: { scenarioIds: selected, opportunityIds: picked, assumptions: { baseCurrency: prefs.baseCurrency, residence: prefs.residence, customerType: prefs.customerType, amount: prefs.amount, taxRate: prefs.taxRate } },
     }).then((r) => live && (setStress(r), setError("")), (e) => live && setError(e.message));

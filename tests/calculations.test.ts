@@ -1,7 +1,7 @@
 /** Reference values below are derived by hand or from closed-form identities. */
 import { describe, expect, it } from "vitest";
 import { amortize, aprToApy, apyToApr, depositReturn, growthFactor, interestSpread, yearFraction } from "../src/core/interest.ts";
-import { carryTrade, coveredInterestParity, hedgedReturn, theoreticalForward, unhedgedDomesticReturn } from "../src/core/fx.ts";
+import { carryPair, carryTrade, coveredInterestParity, hedgedReturn, inBaseTerms, theoreticalForward, unhedgedDomesticReturn } from "../src/core/fx.ts";
 import * as s from "../src/core/stats.ts";
 import { MAX_STEPS_TOTAL, simulateCarry } from "../src/core/montecarlo.ts";
 import { computeRatios, type Statement } from "../src/core/ratios.ts";
@@ -106,6 +106,19 @@ describe("fx, carry and parity", () => {
   });
   it("rejects crossed quotes", () => {
     expect(() => coveredInterestParity({ ...quotes, forwardBid: 2, forwardAsk: 1 })).toThrow(RangeError);
+  });
+});
+
+describe("base-currency terms", () => {
+  it("restates a rate after the currency moves", () => {
+    expect(inBaseTerms(0.1, -0.2)).toBeCloseTo(-0.12, 10);
+    expect(inBaseTerms(0.05, 0)).toBe(0.05);
+  });
+  it("nets a deposit against a loan in another currency", () => {
+    expect(carryPair(0.08, 0.03, 0, 0)).toMatchObject({ net: 0.05, relativeMove: 0 });
+    // Both currencies fall equally against the base: the cross is unchanged.
+    expect(carryPair(0.08, 0.03, -0.1, -0.1).net).toBeCloseTo(0.05, 10);
+    expect(carryPair(0.08, 0.03, -0.1, 0).net).toBeCloseTo(1.08 * 0.9 - 1 - 0.03, 10);
   });
 });
 

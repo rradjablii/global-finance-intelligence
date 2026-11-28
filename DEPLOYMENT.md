@@ -16,12 +16,11 @@ been run against real Vercel or Neon. Expect to debug the first deployment.
    - `DATABASE_URL` — the **pooled** connection string (host contains `-pooler`).
    - `ADMIN_TOKEN` — long random value. Without it all writes are refused.
    - `FRED_API_KEY` — optional.
-   - Leave `ALLOW_FIXTURES` unset so simulated data is never served.
 5. **Migrations and reference data**, from your machine with the **direct** (unpooled) string:
    ```sh
    DATABASE_URL='postgres://…' npm run db:seed
    ```
-   This migrates and loads reference data only; fixtures need an explicit `ALLOW_FIXTURES=true`.
+   This migrates and loads reference data only.
 6. **Data:** `DATABASE_URL='postgres://…' npm run data:fetch`. Ingestion is refused inside web
    requests in production; schedule this command in CI or a worker (it is idempotent). A Vercel
    Cron route has not been written.
@@ -29,7 +28,7 @@ been run against real Vercel or Neon. Expect to debug the first deployment.
 
 ## Verify
 - `/api/health` returns `{"ok":true,"database":"postgres"}`.
-- `/api/banks` is empty until real records are imported.
+- `/api/banks` is empty until `data:fetch` has run against the database.
 - `/api/workspaces` returns 401 without the token. Enter the token under Settings.
 - CSV and PDF export, and a page refresh on a deep link, work.
 
@@ -41,5 +40,5 @@ been run against real Vercel or Neon. Expect to debug the first deployment.
 - Connection exhaustion: confirm the pooled string is in use.
 
 ## Self-hosting instead
-`npm run build && npm start` serves UI and API. Production mode hides fixtures and requires
+`npm run build && npm start` serves UI and API. Production mode does not auto-fetch and requires
 `ADMIN_TOKEN` for writes. Set `HOST=0.0.0.0` only behind TLS and access control.

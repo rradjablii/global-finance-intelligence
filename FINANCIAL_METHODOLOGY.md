@@ -29,9 +29,18 @@ rate plus a margin and invests at the other policy rate. It ranks by net return 
 repeating any adverse annualised move of the last 36 months**, divided by 36-month annualised
 volatility. A favourable trend is not credited, and the trend is not a forecast.
 
+## Carry trade finder
+Borrow in one market, deposit in another, one year, before tax and fees.
+`net = (1 + deposit) × (1 + relative move) − 1 − loan`, where the relative move is the deposit
+currency measured in the funding currency. Scenarios: no move; last 12 months repeated; any
+adverse 36-month annualised trend repeated (used for ranking); worst historical 12 months.
+"In base terms" is `(1 + rate) × (1 + 12-month move) − 1`; hedged uses a theoretical forward
+from policy rates. Bases: national averages, or policy / 3-month rate with a loan margin
+(the deposit side then earns the benchmark itself).
+
 ## Covered interest parity
 `F = S × (1 + r_d·t) / (1 + r_f·t)`. The two round trips use the correct bid/ask side and
-subtract transaction costs. Only 3-month tenors are scanned; money-market bid/ask is assumed
+subtract transaction costs. No forward quotes are connected, so the scanner currently shows nothing here. Only 3-month tenors are scanned; money-market bid/ask is assumed
 at mid ±15bp and cost at 2bp. Collateral, funding, counterparty risk and access are ignored,
 so a positive value is a theoretical deviation, never an executable opportunity.
 
@@ -73,7 +82,7 @@ linearly from a "worst" to a "best" bound and is clamped; bounds are in
 
 - Coverage = share of model weight backed by data. **Below 60% no score is published.**
 - Confidence = coverage weighted by data class (official 1, institutional 0.9, third party
-  0.7, estimated 0.5, simulated 0.3).
+  0.7, estimated 0.5; the test-only simulated class 0.3).
 - The score reweights over components that have data, so missing components do not count as zero.
 - Government debt appears in both Sovereign and Fiscal, which gives it extra influence.
 - USD currency volatility is measured against EUR.
@@ -83,7 +92,8 @@ linearly from a "worst" to a "best" bound and is clamped; bounds are in
 Net return: deposit return after fees and your tax rate, conversion cost each way, annualised.
 Foreign currency assumes an unchanged spot, or if hedged a theoretical forward from policy
 rates. Products are excluded (with a reason) when ineligible, below minimum, too long or
-missing data. Unknown eligibility is kept and flagged unless you require confirmation.
+missing data. A loan without a published term uses the effective annual equivalent of its
+advertised rate, excluding fees. Unknown eligibility is kept and flagged unless you require confirmation.
 
 ```
 Risk penalty = 0.5 × FX volatility (if unhedged)
@@ -103,7 +113,7 @@ the country score).
 | Risk-adjusted | net − penalty |
 | Best deposits | insured, non-promotional, bank score ≥ 50, by risk-adjusted |
 | Borrowing | effective cost + 0.5 × FX volatility if foreign |
-| Spreads | positive deposit − loan combinations |
+| Spreads | positive deposit − personal or business loan combinations (home loans excluded) |
 | Carry, parity | as above |
 
 ## Risk matrix and stress

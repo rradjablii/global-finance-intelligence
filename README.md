@@ -5,9 +5,9 @@
 A local-first financial research platform: country, bank and product intelligence, an
 opportunity scanner, risk and stress analysis, a quantitative lab and exportable reports.
 
-> **Out of the box every bank, product and market value is SIMULATED.** Bank names are
-> fictional and start with `SIM`. Optional ingestion adds real macro, FX and policy-rate
-> data. Nothing here is investment advice, a credit rating or an offer.
+> All values come from public official or bank-published sources; the app contains no
+> simulated data. Coverage is partial and uneven (see IMPLEMENTATION_STATUS.md). Nothing
+> here is investment advice, a credit rating or an offer.
 
 ## Quick start
 
@@ -16,10 +16,12 @@ Requires Node.js 22 or newer.
 ```sh
 npm install
 npm run dev          # http://localhost:5173
-npm run data:fetch   # optional real data; stop the dev server first (or use the Data sources page)
 ```
 
-No accounts, API keys or database server are needed. Data persists in `.data/`.
+The first start fetches public data in the background (a few minutes, longer on a slow
+connection because the EU bank files are large). Reload when it finishes. No accounts or
+database server are needed; a free `FRED_API_KEY` in `.env` adds yields, 3-month rates and
+US Treasuries. Data persists in `.data/`.
 
 ## Commands
 
@@ -31,7 +33,7 @@ No accounts, API keys or database server are needed. Data persists in `.data/`.
 | `npm run build` | Type check and build the UI to `dist/` |
 | `npm start` | Self-hosted production server (build first) |
 | `npm run db:migrate` / `db:seed` / `db:reset` | Database maintenance |
-| `npm run data:fetch [worldbank ecb bis fred]` | Ingest public data |
+| `npm run data:fetch [worldbank ecb bis ecbrates fred fdic eba apra cdr]` | Refresh public data |
 
 ## Structure
 

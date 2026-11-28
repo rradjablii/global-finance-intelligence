@@ -2,8 +2,7 @@
 import { z } from "zod";
 import type { Db } from "../db/client.ts";
 import { insertMany } from "../db/insert.ts";
-import { materialiseRatios } from "../db/seed.ts";
-import { STATEMENT_COLUMNS } from "../repos/banks.ts";
+import { materialiseRatios, STATEMENT_COLUMNS } from "../repos/banks.ts";
 
 const date = z.iso.date();
 const httpUrl = z.url({ protocol: /^https?$/ });

@@ -41,8 +41,9 @@ export function summarizeCountry(m: Market, c: CountryRow, weights?: Record<stri
     return o ? { value: o.value, period: o.period, publishedAt: o.publishedAt, dataClass: o.dataClass } : null;
   };
   const rate = (type: string) => {
-    const o = m.latestRate(c.currency_code, type);
-    return o ? { value: o.value, period: o.period, publishedAt: o.publishedAt, dataClass: o.dataClass } : null;
+    const o = m.latestRate(c.currency_code, type, c.iso3);
+    // Years-old national averages stay in the history charts but are not "current".
+    return o && o.period >= `${new Date().getUTCFullYear() - 2}-01-01` ? { value: o.value, period: o.period, publishedAt: o.publishedAt, dataClass: o.dataClass } : null;
   };
   const score = computeScore(COUNTRY_MODEL, countryInputs(m, c), weights);
   const core = CORE_INDICATORS.map((code) => freshLatest(m, c.iso3, code));
@@ -56,7 +57,7 @@ export function summarizeCountry(m: Market, c: CountryRow, weights?: Record<stri
     score,
     indicators: {
       gdp_nominal: value("gdp_nominal"), gdp_growth: value("gdp_growth"), inflation: value("inflation"), unemployment: value("unemployment"),
-      gov_debt_gdp: value("gov_debt_gdp"), gov_yield_10y: value("gov_yield_10y"), bank_npl: value("bank_npl"), bank_car: value("bank_car"),
+      gov_debt_gdp: value("gov_debt_gdp"), gov_yield_10y: value("gov_yield_10y"), bank_npl: value("bank_npl"), bank_car: value("bank_car"), bank_cet1: value("bank_cet1"),
       current_account_gdp: value("current_account_gdp"),
     },
     rates: { policy: rate("policy"), deposit: rate("deposit_avg"), lending: rate("lending_avg") },

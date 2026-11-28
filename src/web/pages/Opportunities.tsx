@@ -20,7 +20,7 @@ const EXPLAIN: Record<string, string> = {
 
 function metrics(o: any): [string, string][] {
   if (o.kind === "deposit") return [["Net p.a.", pct(o.netReturn)], ["Risk-adjusted", pct(o.riskAdjusted)], ["Risk penalty", pct(o.riskPenalty)], ["FX vol", pct(o.fxVolatility, 1)], ["Eligibility", o.eligibility.replace("_", " ")]];
-  if (o.kind === "borrow") return [["Effective cost", pct(o.effectiveCost)], ["Risk-adjusted", pct(o.riskAdjustedCost)], ["Headline", pct(o.headlineRate)], ["Monthly", `${num(o.monthlyPayment)} ${o.currency}`], ["Eligibility", o.eligibility.replace("_", " ")]];
+  if (o.kind === "borrow") return [["Effective cost", pct(o.effectiveCost)], ["Risk-adjusted", pct(o.riskAdjustedCost)], ["Headline", pct(o.headlineRate)], ["Monthly", o.monthlyPayment === null ? "—" : `${num(o.monthlyPayment)} ${o.currency}`], ["Eligibility", o.eligibility.replace("_", " ")]];
   if (o.kind === "spread") return [["Spread p.a.", pct(o.spread)], ["Deposit", pct(o.depositReturn)], ["Borrow cost", pct(o.borrowCost)]];
   if (o.kind === "carry") return [["Net 1Y (flat FX)", pct(o.netReturn)], ["If adverse trend repeats", pct(o.trendAdjusted)], ["FX trend p.a.", signed(o.fxTrend)], ["Differential", pct(o.interestDifferential)], ["Break-even move", signed(o.breakEvenMove)], ["Break-even rate", `${num(o.breakEvenSpot, 5)} ${o.quotation}`], ["Volatility", pct(o.volatility, 1)], ["Max drawdown", pct(o.maxDrawdown, 1)], ["−10% stress", pct(o.stress.down10)], ["Worst 12M replay", pct(o.stress.worstHistorical)], ["Carry / risk", num(o.carryToRisk)]];
   return [["Annualised deviation", pct(o.annualizedReturn, 3)], ["Forward vs parity", signed(o.forwardDeviation)], ["Quoted forward", num(o.quotedForwardMid, 5)], ["Parity forward", num(o.parityForward, 5)]];
@@ -31,7 +31,7 @@ export default function Opportunities() {
   const [a, setA] = useState({ ...prefs, hedge: false, eligibleOnly: false, maxMaturityMonths: 24, fxCost: 0.002, fundingMargin: 0.01 });
   const [applied, setApplied] = useState(a);
   const [tab, setTab] = useState("riskAdjusted");
-  const params = new URLSearchParams(Object.entries(applied).filter(([k]) => k !== "includeSimulated").map(([k, v]) => [k, String(v)]));
+  const params = new URLSearchParams(Object.entries(applied).map(([k, v]) => [k, String(v)]));
   const { data, loading, error } = useData(`/opportunities?${params}`);
   const set = (patch: Partial<typeof a>) => setA({ ...a, ...patch });
   const percent = (key: "taxRate" | "fxCost" | "fundingMargin", label: string) => (
@@ -61,8 +61,11 @@ export default function Opportunities() {
       <State loading={loading} error={error}>
         {data && (
           <>
-            {list.some((o: any) => o.containsSimulated) && <p className="rounded border border-[#c792ea]/50 bg-[#c792ea]/10 p-2 text-[#c792ea]">These results rest wholly or partly on simulated data. They are demonstrations, not real-world opportunities.</p>}
-            {!list.length && <Card><Empty>No result meets the criteria with the available data{tab === "carry" ? ": no covered currency's rate exceeds your funding cost" : ""}.</Empty></Card>}
+            {["riskAdjusted", "lowestRisk", "deposits"].includes(tab) && <p className="text-[11px] text-muted">Only items that can be risk-scored appear here. A bank deposit needs public financials covering at least 60% of the stability model; Australian regulatory data does not, so those products appear under Highest return only.</p>}
+            {!list.length && <Card><Empty>
+              {tab === "cip" ? "Covered parity needs dealable forward quotes. No free public source exists, so nothing is shown. Use the lab calculator with quotes from your bank or data provider."
+                : `No result meets the criteria with the available data${tab === "carry" ? ": no covered currency's rate exceeds your funding cost" : ""}.`}
+            </Empty></Card>}
             <ol className="space-y-2">
               {list.map((o: any, i: number) => (
                 <li key={o.id} className="bg-panel border border-line rounded-lg p-3">
@@ -71,7 +74,7 @@ export default function Opportunities() {
                     <div className="flex-1 min-w-[220px]">
                       <div className="font-semibold">{o.title}</div>
                       <div className="text-muted text-[11px] flex flex-wrap gap-x-3 items-center">
-                        {o.countryName && <span>{o.countryName} · {o.currency} · {o.months}M</span>}
+                        {o.countryName && <span>{o.countryName} · {o.currency}{o.months ? ` · ${o.months}M` : ""}</span>}
                         {o.bankScore !== undefined && <span>bank <ScorePill score={o.bankScore} /></span>}
                         {o.countryScore !== undefined && <span>country <ScorePill score={o.countryScore} /></span>}
                         <span>data confidence {Math.round(o.confidence * 100)}%</span>

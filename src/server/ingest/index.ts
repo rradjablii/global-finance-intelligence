@@ -6,30 +6,19 @@
 import type { Db, Queryable } from "../db/client.ts";
 import { insertMany } from "../db/insert.ts";
 import { COUNTRIES, CURRENCIES, INDICATORS } from "../../shared/reference.ts";
+import { endOfMonth, get, today, type Fetch } from "./http.ts";
+import { apra, eba, fdic } from "./banks.ts";
+import { cdrAustralia } from "./products.ts";
+import { cbdCet1, fredRates, mirRates, treasuries, type RateRow } from "./rates.ts";
 
-export type Fetch = typeof fetch;
-export const INGESTERS = ["worldbank", "ecb", "bis", "fred"] as const;
+export type { Fetch };
+/** Order matters: banks before products. */
+export const INGESTERS = ["worldbank", "ecb", "bis", "ecbrates", "fred", "fdic", "eba", "apra", "cdr"] as const;
 export type IngesterId = (typeof INGESTERS)[number];
-const SOURCE: Record<IngesterId, string> = { worldbank: "worldbank_wdi", ecb: "ecb_fx", bis: "bis_policy", fred: "fred_series" };
-const today = () => new Date().toISOString().slice(0, 10);
-const endOfMonth = (ym: string) => {
-  const [y, m] = ym.split("-").map(Number);
-  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+const SOURCE: Record<IngesterId, string> = {
+  worldbank: "worldbank_wdi", ecb: "ecb_fx", bis: "bis_policy", ecbrates: "ecb_mir", fred: "fred_series",
+  fdic: "fdic", eba: "eba_te", apra: "apra", cdr: "cdr_au",
 };
-
-async function get(f: Fetch, url: string): Promise<Response> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      const res = await f(url, { signal: AbortSignal.timeout(45_000), headers: { "user-agent": "gfi-research-client" } });
-      if (res.ok) return res;
-      throw new Error(`HTTP ${res.status}`);
-    } catch (e) {
-      // Report host only: query strings may carry API keys.
-      if (attempt >= 3) throw new Error(`Request to ${new URL(url).host} failed: ${(e as Error).message}`);
-    }
-  }
-}
-
 export function parseCsv(text: string): Record<string, string>[] {
   const rows: string[][] = [];
   let row: string[] = [];
@@ -75,9 +64,10 @@ const storeEcon = async (q: Queryable, source: string, rows: any[]) =>
 const storeRates = async (q: Queryable, source: string, rows: any[]) =>
   insertMany(q, "interest_rate_observations", await changed(
     q,
-    `SELECT DISTINCT ON (currency_code, rate_type, period_end) currency_code || ':' || rate_type || ':' || period_end::text AS key, rate AS value
-     FROM interest_rate_observations WHERE source_id = $1 ORDER BY currency_code, rate_type, period_end, published_at DESC, id DESC`,
-    source, rows, (r) => `${r.currency_code}:${r.rate_type}:${r.period_end}`, (r) => r.rate,
+    `SELECT DISTINCT ON (currency_code, country_iso3, rate_type, period_end)
+       currency_code || ':' || COALESCE(country_iso3, '') || ':' || rate_type || ':' || period_end::text AS key, rate AS value
+     FROM interest_rate_observations WHERE source_id = $1 ORDER BY currency_code, country_iso3, rate_type, period_end, published_at DESC, id DESC`,
+    source, rows, (r) => `${r.currency_code}:${r.country_iso3 ?? ""}:${r.rate_type}:${r.period_end}`, (r) => r.rate,
   ));
 
 async function worldbank(db: Db, f: Fetch) {
@@ -102,6 +92,24 @@ async function worldbank(db: Db, f: Fetch) {
         }));
       seen += rows.length;
       inserted += await db.tx((q) => storeEcon(q, SOURCE.worldbank, rows));
+    } catch (e) {
+      failures.push(`${series}: ${(e as Error).message}`);
+    }
+  }
+  // Annual national deposit and lending averages, where the World Bank has them.
+  const currency = new Map<string, string>(COUNTRIES.map((c) => [c[0], c[5]]));
+  for (const [rate_type, series] of [["deposit_avg", "FR.INR.DPST"], ["lending_avg", "FR.INR.LEND"]]) {
+    try {
+      const body: any = await (await get(f, `https://api.worldbank.org/v2/country/${codes}/indicator/${series}?format=json&date=2015:${new Date().getUTCFullYear()}&per_page=2000`)).json();
+      const rows: RateRow[] = (body[1] ?? [])
+        .filter((r: any) => typeof r.value === "number" && known.has(r.countryiso3code))
+        .map((r: any) => ({
+          currency_code: currency.get(r.countryiso3code)!, country_iso3: r.countryiso3code, rate_type, rate: Number((r.value / 100).toFixed(8)),
+          period_end: `${r.date}-12-31`, published_at: body[0].lastupdated ?? today(), source_id: SOURCE.worldbank,
+          source_url: `https://data.worldbank.org/indicator/${series}`, data_class: "verified_institutional", verification_status: "verified",
+        }));
+      seen += rows.length;
+      inserted += await db.tx((q) => storeRates(q, SOURCE.worldbank, rows));
     } catch (e) {
       failures.push(`${series}: ${(e as Error).message}`);
     }
@@ -173,7 +181,20 @@ async function fred(db: Db, f: Fetch, apiKey: string) {
     }
   }
   if (!seen) throw new Error("FRED returned no data; check the API key");
+  const rates = await fredRates(f, apiKey);
+  seen += rates.rows.length;
+  inserted += await db.tx((q) => storeRates(q, "fred_series", rates.rows));
+  failures.push(...rates.missing);
+  await treasuries(db, f, apiKey);
   return { inserted, skipped: seen - inserted, message: failures.length ? `Series unavailable: ${failures.join(", ")}` : null };
+}
+
+async function ecbrates(db: Db, f: Fetch) {
+  const rates = await mirRates(f);
+  const capital = await cbdCet1(f);
+  if (!rates.length) throw new Error("no data returned");
+  const inserted = await db.tx(async (q) => (await storeRates(q, SOURCE.ecbrates, rates)) + (await storeEcon(q, "ecb_cbd", capital)));
+  return { inserted, skipped: rates.length + capital.length - inserted, message: null };
 }
 
 export async function ingest(db: Db, id: IngesterId, opts: { fetch?: Fetch; fredApiKey?: string } = {}) {
@@ -184,7 +205,8 @@ export async function ingest(db: Db, id: IngesterId, opts: { fetch?: Fetch; fred
   const finish = (status: string, i: number, s: number, message: string | null) =>
     db.query("UPDATE data_ingestion_jobs SET status = $2, finished_at = now(), rows_inserted = $3, rows_skipped = $4, message = $5 WHERE id = $1", [jobId, status, i, s, message]);
   try {
-    const r = id === "worldbank" ? await worldbank(db, f) : id === "ecb" ? await ecb(db, f) : id === "bis" ? await bis(db, f) : await fred(db, f, opts.fredApiKey!);
+    const run = { worldbank, ecb, bis, ecbrates, fdic, eba, apra, cdr: cdrAustralia, fred: () => fred(db, f, opts.fredApiKey!) };
+    const r = await run[id](db, f);
     await finish("succeeded", r.inserted, r.skipped, r.message);
     return { source: id, status: "succeeded" as const, ...r };
   } catch (e) {

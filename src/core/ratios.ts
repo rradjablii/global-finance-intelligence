@@ -26,6 +26,9 @@ export interface Statement {
   requiredStableFunding: number | null;
   leverageExposure: number | null;
   top20Deposits: number | null;
+  /** Ratios published directly by a supervisor, used when components are not. */
+  reportedLcr?: number | null;
+  reportedNsfr?: number | null;
 }
 
 export const RATIO_DEFINITIONS = {
@@ -70,8 +73,8 @@ export function computeRatios(s: Statement, prior?: Statement): Ratios {
     npl: div(s.nonPerformingLoans, s.totalLoans),
     coverage: div(s.loanLossReserves, s.nonPerformingLoans),
     costOfRisk: div(s.loanLossProvisions, avg(s.totalLoans, p?.totalLoans)),
-    lcr: div(s.hqla, s.netCashOutflows30d),
-    nsfr: div(s.availableStableFunding, s.requiredStableFunding),
+    lcr: div(s.hqla, s.netCashOutflows30d) ?? s.reportedLcr ?? null,
+    nsfr: div(s.availableStableFunding, s.requiredStableFunding) ?? s.reportedNsfr ?? null,
     loanToDeposit: div(s.totalLoans, s.totalDeposits),
     roa: div(s.netProfit, avg(s.totalAssets, p?.totalAssets)),
     roe: div(s.netProfit, avg(s.totalEquity, p?.totalEquity)),

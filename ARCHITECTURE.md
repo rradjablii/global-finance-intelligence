@@ -24,14 +24,15 @@ PGlite was chosen: real PostgreSQL semantics, file persistence, no server to man
 same SQL on Neon. Its constraint is a single process, handled by a lock file.
 
 Migrations: `001` core and observations, `002` banks and products, `003` models and research,
-`004` integrity triggers. The triggers make observations append-only and ensure fixtures are
-always `simulated` and nothing else is. Bank statements are versioned by publication date;
+`004` integrity triggers, `005` country-level rates, published liquidity ratios and product rate
+history. The triggers make observations append-only and ensure fixtures are
+always `simulated` and nothing else is (fixtures are used by tests only). Bank statements are versioned by publication date;
 `bank_ratios` is a derived audit copy. Report generation records model runs and results.
 Saved reports are immutable snapshots.
 
 ## Data flow
-Provider → ingestion job → validation → new or revised rows → series selection (real over
-simulated, latest revision) → calculations → API → UI, carrying data class throughout.
+Provider → ingestion job → validation → new or revised rows → series selection
+(latest revision) → calculations → API → UI, carrying data class throughout.
 
 ## API
 `GET` health, meta, countries, countries/:iso3, banks, banks/:id, products, indicators,

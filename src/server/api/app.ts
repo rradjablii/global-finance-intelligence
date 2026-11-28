@@ -12,6 +12,7 @@ import { bankSummaries, peerMedians } from "../services/banks.ts";
 import { loadMarket } from "../services/market.ts";
 import { listProducts } from "../repos/products.ts";
 import { scanOpportunities } from "../services/opportunities.ts";
+import { rateFinder } from "../services/finder.ts";
 import { riskMatrix, stressOpportunities } from "../services/risk.ts";
 import { buildReport, toCsv, toPdf } from "../services/reports.ts";
 import { ingest, INGESTERS, type IngesterId } from "../ingest/index.ts";
@@ -131,7 +132,7 @@ export function createApp(db: Db, config: Config) {
     const market = await loadMarket(db, sim(c));
     const indicators = await db.query<{ code: string; name: string; unit: string; category: string }>("SELECT code, name, unit, category FROM economic_indicators ORDER BY category, code");
     const series = indicators.map((i) => ({ ...i, points: market.series(iso3, i.code) }));
-    const rates = ["policy", "interbank_3m", "deposit_avg", "lending_avg"].map((type) => ({ type, points: market.rateSeries(summary.currency_code, type) }));
+    const rates = ["policy", "interbank_3m", "deposit_avg", "lending_avg"].map((type) => ({ type, points: market.rateSeries(summary.currency_code, type, iso3) }));
     const base = summary.currency_code === "USD" ? "EUR" : "USD";
     const insurance = (await db.query("SELECT * FROM deposit_insurance_systems WHERE country_iso3 = $1", [iso3]))[0] ?? null;
     const sovereign = await db.query("SELECT * FROM sovereign_securities WHERE country_iso3 = $1 AND ($2 OR data_class <> 'simulated') ORDER BY tenor_months", [iso3, sim(c)]);
@@ -174,6 +175,11 @@ export function createApp(db: Db, config: Config) {
   app.get("/opportunities", async (c) => {
     heavy(client(c));
     return c.json(await scanOpportunities(db, assumptions(c.req.query(), sim(c))));
+  });
+
+  app.get("/rate-finder", async (c) => {
+    heavy(client(c));
+    return c.json(await rateFinder(db, { ...S.finderQuery.parse(c.req.query()), includeSimulated: sim(c) }));
   });
 
   app.get("/risk/matrix", async (c) => c.json(await riskMatrix(db, sim(c))));
@@ -359,17 +365,27 @@ export function createApp(db: Db, config: Config) {
   );
   app.post("/ingest/:source", async (c) => {
     heavy(client(c));
-    const id = c.req.param("source") as IngesterId;
-    if (!INGESTERS.includes(id)) throw notFound();
+    const requested = c.req.param("source") as IngesterId | "all";
+    const wanted = requested === "all" ? [...INGESTERS] : [requested];
+    if (!wanted.every((w) => INGESTERS.includes(w))) throw notFound();
     if (config.production) throw new HTTPException(400, { message: "Run ingestion with the CLI or a scheduled worker, not inside a web request" });
-    if (jobs.has(id)) throw new HTTPException(409, { message: "Already running" });
-    jobs.add(id);
-    // Local long-lived process: run in the background and let the UI poll.
-    void ingest(db, id, { fredApiKey: config.fredApiKey })
-      .then((r) => console.log(`[ingest] ${id}: ${r.status} (+${r.inserted})${r.message ? ` ${r.message}` : ""}`))
-      .catch((e) => console.error(`[ingest] ${id}: ${e.message}`))
-      .finally(() => jobs.delete(id));
-    return c.json({ started: id }, 202);
+    if (wanted.every((w) => jobs.has(w))) throw new HTTPException(409, { message: "Already running" });
+    const queue = wanted.filter((w) => !jobs.has(w));
+    queue.forEach((w) => jobs.add(w));
+    // Local long-lived process: run in the background, in order, and let the UI poll.
+    void (async () => {
+      for (const id of queue) {
+        try {
+          const r = await ingest(db, id, { fredApiKey: config.fredApiKey });
+          console.log(`[ingest] ${id}: ${r.status} (+${r.inserted})${r.message ? ` ${r.message}` : ""}`);
+        } catch (e) {
+          console.error(`[ingest] ${id}: ${(e as Error).message}`);
+        } finally {
+          jobs.delete(id);
+        }
+      }
+    })();
+    return c.json({ started: queue }, 202);
   });
   app.post("/import", async (c) => c.json(await importRecords(db, await body(c, importSchema)), 201));
 

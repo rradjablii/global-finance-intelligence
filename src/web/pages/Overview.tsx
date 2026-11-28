@@ -54,8 +54,6 @@ export default function Overview() {
     const v = covered.map(get).filter((x: any): x is number => typeof x === "number").sort((a: number, b: number) => a - b);
     return v.length ? v[Math.floor((v.length - 1) / 2)] : null;
   };
-  const anySim = covered.some((c: any) => c.score.containsSimulated);
-
   const valued = rows.map((c: any) => ({ c, v: chosen.get(c) })).filter((x: any) => x.v);
   const min = Math.min(...valued.map((x: any) => x.v.value));
   const max = Math.max(...valued.map((x: any) => x.v.value));
@@ -98,12 +96,12 @@ export default function Overview() {
         {countries.data && (
           <>
             <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2">
-              <Stat label="Markets with data" value={`${covered.length} / ${rows.length}`} sub={<SimTag show={anySim} />} />
+              <Stat label="Markets with data" value={`${covered.length} / ${rows.length}`} />
               <Stat label="Median policy rate" value={pct(median((c) => c.rates.policy?.value))} sub={asOf ? `as of ${asOf}` : "no data"} />
               <Stat label="Median inflation" value={pc(median((c) => c.indicators.inflation?.value))} />
               <Stat label="Median 10Y yield" value={pc(median((c) => c.indicators.gov_yield_10y?.value), 2)} />
               <Stat label="Median country score" value={num(median((c) => c.score.score), 0)} sub="higher = lower risk" />
-              <Stat label="Tier A / B markets" value={`${rows.filter((c: any) => c.tier === "A").length} / ${rows.filter((c: any) => c.tier === "B").length}`} sub="real data only" />
+              <Stat label="Tier A / B markets" value={`${rows.filter((c: any) => c.tier === "A").length} / ${rows.filter((c: any) => c.tier === "B").length}`} sub="data coverage" />
             </div>
 
             <div className="grid xl:grid-cols-[2fr_1fr] gap-3">
@@ -124,7 +122,7 @@ export default function Overview() {
             <IndicatorHistory indicator={indicator} codes={ranked.slice(0, 5).map((r: any) => r.c.iso3)} years={Number(years)} />
 
             <div className="grid xl:grid-cols-2 gap-3">
-              <Card title="Interest rates: deposit vs lending (annual average)">
+              <Card title="National average deposit and lending rates" note="Definitions differ by source (ECB new business, FRED, World Bank annual); compare with care. Dates are on each country page.">
                 <Chart label="Deposit and lending rates by currency" option={rateChart(covered)} />
               </Card>
               <Card title="Inflation">
@@ -180,14 +178,13 @@ export default function Overview() {
               </Card>
             </div>
 
-            <Card title="Data freshness and coverage" note="Tiers count non-simulated core indicators only: A ≥90%, B ≥70%, C ≥40%, D below.">
+            <Card title="Data freshness and coverage" note="Tiers count recent core indicators: A ≥90%, B ≥70%, C ≥40%, D below.">
               <Table limit={40} rows={rows} rowKey={(c: any) => c.iso3} columns={[
                 { key: "name", label: "Country", render: (c: any) => <Link to={`/countries/${c.iso3}`}>{c.name}</Link>, sort: (c: any) => c.name },
                 { key: "phase", label: "Phase", render: (c: any) => c.phase, sort: (c: any) => c.phase },
                 { key: "tier", label: "Tier", render: (c: any) => <TierBadge tier={c.tier} />, sort: (c: any) => c.tier },
                 { key: "real", label: "Real", right: true, render: (c: any) => `${c.coverage.real}/${c.coverage.required}`, sort: (c: any) => c.coverage.real },
-                { key: "sim", label: "Simulated", right: true, render: (c: any) => c.coverage.simulated },
-                { key: "gdp", label: "Latest annual data", render: (c: any) => c.indicators.inflation?.period ?? "none" },
+                                { key: "gdp", label: "Latest annual data", render: (c: any) => c.indicators.inflation?.period ?? "none" },
                 { key: "rate", label: "Latest policy rate", render: (c: any) => c.rates.policy?.period ?? "none" },
               ]} />
             </Card>
@@ -199,9 +196,9 @@ export default function Overview() {
 }
 
 function rateChart(countries: any[]) {
-  const unique = countries.filter((c, i) => c.rates.deposit && countries.findIndex((x) => x.currency_code === c.currency_code) === i);
+  const unique = countries.filter((c) => c.rates.deposit);
   const bar = (name: string, key: "deposit" | "lending") => ({ name, type: "bar", data: unique.map((c) => (c.rates[key] ? +(c.rates[key].value * 100).toFixed(2) : null)) });
-  return { legend: {}, xAxis: { type: "category", data: unique.map((c) => c.currency_code) }, yAxis: { type: "value", name: "%" }, series: [bar("Deposit", "deposit"), bar("Lending", "lending")] };
+  return { legend: {}, xAxis: { type: "category", data: unique.map((c) => c.iso3) }, yAxis: { type: "value", name: "%" }, series: [bar("Deposit", "deposit"), bar("Lending", "lending")] };
 }
 
 /** History for the selected indicator over the chosen date range. */

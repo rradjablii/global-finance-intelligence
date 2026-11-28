@@ -4,9 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDb, type Db } from "../src/server/db/client.ts";
 import { migrate } from "../src/server/db/migrate.ts";
-import { seedFixtures, seedReference } from "../src/server/db/seed.ts";
+import { seedReference } from "../src/server/db/seed.ts";
+import { seedFixtures } from "./fixtures.ts";
 import { createApp } from "../src/server/api/app.ts";
 import { loadConfig } from "../src/server/config.ts";
+import { rateFinder } from "../src/server/services/finder.ts";
 import { listProducts } from "../src/server/repos/products.ts";
 import { ingest, parseCsv } from "../src/server/ingest/index.ts";
 import { loadMarket } from "../src/server/services/market.ts";
@@ -123,8 +125,25 @@ describe("opportunity scanner", () => {
   });
 });
 
+describe("carry finder", () => {
+  it("ranks pairs after currency trend and answers a chosen trade", async () => {
+    const run = (over = {}) => rateFinder(db, { base: "USD", basis: "policy", margin: 0.01, amount: 1000, includeSimulated: true, ...over });
+    const r = await run({ borrow: "JPN", deposit: "AUS" });
+    expect(r.pairs.length).toBeGreaterThan(3);
+    expect(r.pairs.every((p) => p.spread > 0)).toBe(true);
+    expect(r.pairs.map((p) => p.trendAdjusted)).toEqual(r.pairs.map((p) => p.trendAdjusted).sort((a, b) => b - a));
+    const s = r.selected!;
+    expect(s.spread).toBeCloseTo(s.deposit.rate - s.borrow.rate, 8);
+    expect(s.yearlyProfit.flat).toBeCloseTo(1000 * s.spread, 8);
+    expect(s.trendAdjusted).toBeLessThanOrEqual(s.spread + 1e-9);
+    const usd = r.rows.find((x) => x.iso3 === "USA")!;
+    expect(usd.depositInBase!.last12m).toBeCloseTo(usd.deposit!.value, 8);
+    expect((await run({ includeSimulated: false })).rows.every((x) => !x.deposit || x.deposit.dataClass !== "simulated")).toBe(true);
+  });
+});
+
 describe("API", () => {
-  const app = () => createApp(db, loadConfig({}));
+  const app = () => createApp(db, { ...loadConfig({}), allowFixtures: true });
   const send = (path: string, method = "GET", body?: unknown, headers: Record<string, string> = {}, base = "http://localhost") =>
     app().request(`${base}/api${path}`, { method, headers: { "content-type": "application/json", ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
 
@@ -181,10 +200,15 @@ describe("API", () => {
     expect((await send("/health", "GET", undefined, {}, "http://evil.example")).status).toBe(403);
     expect((await send("/workspaces", "POST", { name: "x" }, { origin: "http://evil.example", host: "localhost" })).status).toBe(403);
   });
-  it("never seeds fixtures into production or an external database by default", () => {
-    expect(loadConfig({}).allowFixtures).toBe(true);
-    expect(loadConfig({ NODE_ENV: "production" }).allowFixtures).toBe(false);
-    expect(loadConfig({ DATABASE_URL: "postgres://x" }).allowFixtures).toBe(false);
+  it("never enables simulated data outside tests", async () => {
+    expect(loadConfig({}).allowFixtures).toBe(false);
+    expect(loadConfig({ NODE_ENV: "production", ALLOW_FIXTURES: "true" }).allowFixtures).toBe(false);
+    const clean = await createDb();
+    await migrate(clean);
+    await seedReference(clean);
+    for (const table of ["banks", "financial_products", "economic_observations", "exchange_rates", "forward_rates"])
+      expect(await count(table, clean)).toBe(0);
+    await clean.close();
   });
   it("requires the admin token in production and hides fixtures", async () => {
     const prod = createApp(db, loadConfig({ NODE_ENV: "production", ADMIN_TOKEN: "s3cret" }));

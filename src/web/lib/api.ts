@@ -6,9 +6,8 @@ export interface Prefs {
   customerType: "individual" | "business";
   amount: number;
   taxRate: number;
-  includeSimulated: boolean;
 }
-export const DEFAULT_PREFS: Prefs = { baseCurrency: "USD", residence: "USA", customerType: "individual", amount: 50000, taxRate: 0, includeSimulated: true };
+export const DEFAULT_PREFS: Prefs = { baseCurrency: "USD", residence: "USA", customerType: "individual", amount: 50000, taxRate: 0 };
 
 export interface AppState {
   meta: any;
@@ -43,15 +42,11 @@ export const api = async <T = any>(path: string, init?: { method?: string; body?
   return res.status === 204 ? (undefined as T) : res.json();
 };
 
-export const withSim = (path: string, includeSimulated: boolean) =>
-  includeSimulated ? path : `${path}${path.includes("?") ? "&" : "?"}simulated=0`;
-
 /** GET with loading/error state. Stale responses are discarded. */
 export function useData<T = any>(path: string | null) {
-  const { prefs } = useApp();
   const [state, setState] = useState<{ data?: T; error?: string; loading: boolean; path?: string }>({ loading: true });
   const [tick, setTick] = useState(0);
-  const url = path === null ? null : withSim(path, prefs.includeSimulated);
+  const url = path;
   useEffect(() => {
     if (url === null) return;
     let live = true;

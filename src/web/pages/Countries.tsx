@@ -36,7 +36,7 @@ export default function Countries() {
   const components = compare[0]?.score.components ?? [];
 
   return (
-    <Page title="Country intelligence" subtitle="Tick up to five countries to compare. Pale violet figures are simulated."
+    <Page title="Country intelligence" subtitle="Tick up to five countries to compare. Hover a figure for its date and source class."
       actions={<><input aria-label="Search" placeholder="Search country" value={search} onChange={(e) => setSearch(e.target.value)} /><Select label="Region" all="All regions" value={region} onChange={setRegion} options={regions} /></>}>
       <State loading={loading} error={error}>
         {compare.length > 1 && (

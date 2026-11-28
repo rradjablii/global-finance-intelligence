@@ -45,7 +45,7 @@ export default function Banks() {
           </Card>
         )}
         <Card>
-          <Table rows={items} rowKey={(b: any) => b.id} empty="No banks. Enable simulated data or import verified records." columns={[
+          <Table rows={items} rowKey={(b: any) => b.id} empty="No banks loaded. Fetch FDIC, EBA and APRA data under Data sources." columns={[
             { key: "pick", label: "⇄", render: (b: any) => <input type="checkbox" aria-label={`Compare ${b.name}`} checked={picked.includes(b.id)} disabled={!picked.includes(b.id) && picked.length >= 5} onChange={(e) => setPicked(e.target.checked ? [...picked, b.id] : picked.filter((x) => x !== b.id))} /> },
             { key: "name", label: "Bank", sort: (b: any) => b.name, render: (b: any) => <Link to={`/banks/${b.id}`}>{b.name}</Link> },
             { key: "country", label: "Country", sort: (b: any) => b.country_name, render: (b: any) => b.country_name },

@@ -44,7 +44,7 @@ export async function loadMarket(q: Queryable, includeSimulated: boolean) {
     `SELECT country_iso3 || ':' || indicator_code AS key, ${OBS_COLUMNS} FROM economic_observations ORDER BY id`,
   );
   const rates = await q.query<Obs & { key: string }>(
-    `SELECT currency_code || ':' || rate_type AS key, period_end AS period, published_at AS "publishedAt", rate AS value,
+    `SELECT COALESCE(country_iso3, currency_code) || ':' || rate_type AS key, period_end AS period, published_at AS "publishedAt", rate AS value,
        data_class AS "dataClass", source_id AS "sourceId", source_url AS "sourceUrl" FROM interest_rate_observations ORDER BY id`,
   );
   const fx = await q.query<Obs & { key: string }>(
@@ -62,7 +62,11 @@ export async function loadMarket(q: Queryable, includeSimulated: boolean) {
   };
 
   const series = (iso3: string, indicator: string) => memo(`e:${iso3}:${indicator}`, econMap.get(`${iso3}:${indicator}`));
-  const rateSeries = (ccy: string, type: string) => memo(`r:${ccy}:${type}`, rateMap.get(`${ccy}:${type}`));
+  /** Country-specific series when one exists, otherwise the currency-wide one. */
+  const rateSeries = (ccy: string, type: string, iso3?: string) => {
+    const own = iso3 ? memo(`r:${iso3}:${type}`, rateMap.get(`${iso3}:${type}`)) : [];
+    return own.length ? own : memo(`r:${ccy}:${type}`, rateMap.get(`${ccy}:${type}`));
+  };
 
   /** Month-end series of DOMESTIC units per 1 FOREIGN unit, via EUR crosses. */
   function cross(domestic: string, foreign: string): { date: string; value: number; dataClass: string }[] {
@@ -91,7 +95,7 @@ export async function loadMarket(q: Queryable, includeSimulated: boolean) {
     series,
     rateSeries,
     latest: (iso3: string, indicator: string): Obs | null => series(iso3, indicator).at(-1) ?? null,
-    latestRate: (ccy: string, type: string): Obs | null => rateSeries(ccy, type).at(-1) ?? null,
+    latestRate: (ccy: string, type: string, iso3?: string): Obs | null => rateSeries(ccy, type, iso3).at(-1) ?? null,
     cross,
     spot: (domestic: string, foreign: string) =>
       domestic === foreign ? { date: "", value: 1, dataClass: "verified_official" } : (cross(domestic, foreign).at(-1) ?? null),

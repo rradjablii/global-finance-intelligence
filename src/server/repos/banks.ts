@@ -1,5 +1,6 @@
 import type { Queryable } from "../db/client.ts";
-import type { Statement } from "../../core/ratios.ts";
+import { computeRatios, type Statement } from "../../core/ratios.ts";
+import { insertMany } from "../db/insert.ts";
 
 export const STATEMENT_COLUMNS = {
   totalAssets: "total_assets", totalLiabilities: "total_liabilities", totalEquity: "total_equity", totalDeposits: "total_deposits",
@@ -14,7 +15,25 @@ export const STATEMENT_COLUMNS = {
 export function toStatement(row: any): Statement {
   const s: any = { fiscalYear: row.fiscal_year };
   for (const [key, col] of Object.entries(STATEMENT_COLUMNS)) s[key] = row[col] ?? null;
+  s.reportedLcr = row.reported_lcr ?? null;
+  s.reportedNsfr = row.reported_nsfr ?? null;
   return s as Statement;
+}
+
+/** Recompute and store ratios for statements that have none. */
+export async function materialiseRatios(q: Queryable): Promise<void> {
+  const rows = await q.query("SELECT * FROM bank_statements ORDER BY bank_id, fiscal_year, published_at");
+  const done = new Set((await q.query("SELECT DISTINCT statement_id::text AS id FROM bank_ratios")).map((r) => r.id));
+  const byYear = new Map<string, any>();
+  for (const r of rows) byYear.set(`${r.bank_id}:${r.fiscal_year}`, r);
+  const out: Record<string, unknown>[] = [];
+  for (const r of rows) {
+    if (done.has(String(r.id))) continue;
+    const prior = byYear.get(`${r.bank_id}:${r.fiscal_year - 1}`);
+    for (const [ratio_key, value] of Object.entries(computeRatios(toStatement(r), prior && toStatement(prior))))
+      out.push({ statement_id: r.id, ratio_key, value });
+  }
+  await insertMany(q, "bank_ratios", out);
 }
 
 export interface BankRow {

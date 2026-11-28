@@ -1,7 +1,7 @@
 import type { Config } from "./config.ts";
 import { createDb } from "./db/client.ts";
 import { migrate } from "./db/migrate.ts";
-import { seedFixtures, seedReference } from "./db/seed.ts";
+import { seedReference } from "./db/seed.ts";
 
 /** Open the database, apply migrations and seed. Safe to run repeatedly. */
 export async function bootstrap(config: Config) {
@@ -9,8 +9,7 @@ export async function bootstrap(config: Config) {
   try {
     const applied = await migrate(db);
     await seedReference(db);
-    const seeded = config.allowFixtures ? await seedFixtures(db) : false;
-    return { db, applied, seeded };
+    return { db, applied };
   } catch (e) {
     await db.close();
     throw e;

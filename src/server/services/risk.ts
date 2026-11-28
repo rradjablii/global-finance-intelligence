@@ -23,7 +23,7 @@ export async function riskMatrix(q: Queryable, includeSimulated: boolean) {
     const rateMove = policy.length > 12 ? Math.abs(policy.at(-1)!.value - policy.at(-13)!.value) : null;
     const inflation = c.indicators.inflation;
     const npl = scale("bank_npl", 10, 0.5);
-    const car = scale("bank_car", 8, 22);
+    const car = scale("bank_car", 8, 22) ?? scale("bank_cet1", 4.5, 18);
     const dims: Record<string, number | null> = {
       sovereign: comp("sovereign"),
       banking: npl !== null && car !== null ? (npl + car) / 2 : (npl ?? car),
@@ -45,7 +45,7 @@ export async function riskMatrix(q: Queryable, includeSimulated: boolean) {
   return {
     dimensions: [
       ["sovereign", "Sovereign", "10Y yield, government debt"],
-      ["banking", "Banking", "Sector NPL and capital adequacy"],
+      ["banking", "Banking", "Sector NPL and capital (CAR or CET1) ratios"],
       ["currency", "Currency", "FX volatility, capital controls"],
       ["inflation", "Inflation", "Distance from 2%"],
       ["interestRate", "Interest rate", "12-month policy rate change"],

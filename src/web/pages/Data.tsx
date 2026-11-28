@@ -3,10 +3,15 @@ import { api, useApp, useData } from "../lib/api.ts";
 import { Card, ClassBadge, Page, Select, State, Table } from "../components/ui.tsx";
 
 const ACTIONS: [string, string, string][] = [
+  ["ecbrates", "ECB rates & capital", "Euro-area deposit and loan rates, bank CET1 by country. No key."],
+  ["fdic", "FDIC (US banks)", "Financial statements of the 150 largest US banks. No key."],
+  ["eba", "EBA (EU banks)", "EU/EEA bank financials, year-end 2024. Large download."],
+  ["apra", "APRA (Australia)", "Capital and liquidity of major Australian banks."],
+  ["cdr", "Australian products", "Deposit and loan products published by eight banks."],
   ["worldbank", "World Bank", "Macro, banking and governance indicators. No key."],
   ["ecb", "ECB", "Month-end euro reference rates. No key."],
   ["bis", "BIS", "Central bank policy rates. No key."],
-  ["fred", "FRED", "10-year government yields. Needs FRED_API_KEY in .env."],
+  ["fred", "FRED", "Yields, 3-month rates, US deposit rate and Treasuries. Needs FRED_API_KEY."],
 ];
 
 export default function Data() {
@@ -37,9 +42,9 @@ export default function Data() {
   };
 
   return (
-    <Page title="Data sources & ingestion" subtitle="Real data is optional. When a real series exists it replaces the simulated one entirely; history and revisions are preserved.">
+    <Page title="Data sources & ingestion" subtitle="All values come from these public sources. History and revisions are preserved.">
       <State loading={loading} error={error} />
-      <Card title="Fetch public data" note="Requests go from this machine to the provider and contain no personal data. After loading, reload other pages to see new values.">
+      <Card title="Fetch public data" actions={<button className="btn btn-primary" disabled={running.length > 0} onClick={() => start("all")}>{running.length ? `Running (${running.length} left)…` : "Refresh everything"}</button>} note="Requests go from this machine to the provider and contain no personal data. After loading, reload other pages to see new values.">
         {message && <p className="text-bad mb-2">{message}</p>}
         <div className="grid md:grid-cols-2 xl:grid-cols-4 gap-2">
           {ACTIONS.map(([id, label, note]) => (
@@ -55,7 +60,7 @@ export default function Data() {
       {data && (
         <>
           <Card title="Ingestion jobs">
-            <Table rows={data.jobs} rowKey={(j: any) => String(j.id)} empty="No ingestion has run: the application is using bundled data only." columns={[
+            <Table rows={data.jobs} rowKey={(j: any) => String(j.id)} empty="No ingestion has run yet." columns={[
               { key: "source_id", label: "Source" },
               { key: "status", label: "Status", render: (j: any) => <span className={j.status === "failed" ? "text-bad" : j.status === "succeeded" ? "text-good" : "text-accent"}>{j.status}</span> },
               { key: "started_at", label: "Started", render: (j: any) => new Date(j.started_at).toLocaleString() },

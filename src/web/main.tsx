@@ -6,6 +6,7 @@ import { api, AppContext, DEFAULT_PREFS, type Prefs } from "./lib/api.ts";
 import { State } from "./components/ui.tsx";
 
 const Overview = lazy(() => import("./pages/Overview.tsx"));
+const Finder = lazy(() => import("./pages/Finder.tsx"));
 const Countries = lazy(() => import("./pages/Countries.tsx"));
 const Country = lazy(() => import("./pages/Country.tsx"));
 const Banks = lazy(() => import("./pages/Banks.tsx"));
@@ -19,7 +20,7 @@ const Data = lazy(() => import("./pages/Data.tsx"));
 const Settings = lazy(() => import("./pages/Settings.tsx"));
 
 const NAV: [string, string][] = [
-  ["/", "Global overview"], ["/countries", "Countries"], ["/banks", "Banks"], ["/products", "Products"], ["/opportunities", "Opportunity scanner"],
+  ["/", "Global overview"], ["/carry", "Carry trade finder"], ["/countries", "Countries"], ["/banks", "Banks"], ["/products", "Products"], ["/opportunities", "Opportunity scanner"],
   ["/risk", "Risk intelligence"], ["/lab", "Research lab"], ["/reports", "Reports"], ["/data", "Data sources"], ["/settings", "Settings"],
 ];
 
@@ -43,9 +44,7 @@ function App() {
 
   if (!meta) return <div className="p-8"><State loading error={error} /></div>;
   const setPrefs = (p: Prefs) => setState(p);
-  const hasReal = meta.observationCounts.some((c: any) => c.data_class !== "simulated" && c.n > 0);
-  const hasSim = meta.allowFixtures && prefs.includeSimulated;
-
+  const empty = !meta.observationCounts.some((c: any) => c.n > 0);
   return (
     <AppContext.Provider value={{ meta, prefs, setPrefs }}>
       <div className="min-h-screen lg:grid lg:grid-cols-[200px_1fr]">
@@ -67,23 +66,20 @@ function App() {
         </aside>
         <div className="min-w-0">
           <header className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-1.5 text-[11px]">
-            {hasSim ? (
-              <span className="rounded border border-[#c792ea]/60 bg-[#c792ea]/10 px-2 py-0.5 text-[#c792ea]">
-                DEVELOPMENT DATA — banks, products and rates marked SIMULATED are fictional. {hasReal ? "Some series are real; check badges." : "No real data loaded."}
-              </span>
+            {empty ? (
+              <Link to="/data" className="rounded border border-accent/60 bg-accent/10 px-2 py-0.5 text-accent">
+                No data loaded yet. The first fetch runs automatically and takes a few minutes; see Data sources, then reload.
+              </Link>
             ) : (
-              <span className="text-good">Simulated data excluded.</span>
+              <span className="text-muted">Public official and bank-published data. Check each figure's date and source.</span>
             )}
-            <label className="ml-auto flex items-center gap-1.5 text-muted">
-              <input type="checkbox" checked={prefs.includeSimulated} disabled={!meta.allowFixtures} onChange={(e) => setPrefs({ ...prefs, includeSimulated: e.target.checked })} />
-              Include simulated
-            </label>
-            <span className="text-muted">Base {prefs.baseCurrency} · {meta.database === "pglite" ? "local database" : "PostgreSQL"}</span>
+            <span className="ml-auto text-muted">Base {prefs.baseCurrency} · {meta.database === "pglite" ? "local database" : "PostgreSQL"}</span>
           </header>
           <main className="p-4 max-w-[1500px] mx-auto">
             <Suspense fallback={<State loading />}>
               <Routes>
                 <Route path="/" element={<Overview />} />
+                <Route path="/carry" element={<Finder />} />
                 <Route path="/countries" element={<Countries />} />
                 <Route path="/countries/:iso3" element={<Country />} />
                 <Route path="/banks" element={<Banks />} />

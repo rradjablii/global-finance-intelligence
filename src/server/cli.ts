@@ -24,8 +24,8 @@ async function main() {
     console.log("Local database deleted");
   }
   if (command === "seed" || command === "reset") {
-    const { db, seeded } = await bootstrap(config);
-    console.log(seeded ? "Seeded reference data and SIMULATED fixtures" : "Reference data ensured; fixtures unchanged");
+    const { db } = await bootstrap(config);
+    console.log("Reference data ensured. Run data:fetch to load market data.");
     return db.close();
   }
   if (command === "ingest") {

@@ -122,3 +122,24 @@ export function convert(amount: number, domesticPerForeign: number): number {
   assertPositive("rate", domesticPerForeign);
   return toRate(amount * domesticPerForeign);
 }
+
+/**
+ * An interest rate re-expressed in a base currency after the exchange rate of
+ * the rate's currency (measured in base units) changed by `move`.
+ */
+export function inBaseTerms(rate: number, move: number): number {
+  assertFinite("rate", rate);
+  assertFinite("move", move);
+  return toRate((1 + rate) * (1 + move) - 1);
+}
+
+/**
+ * Borrow in one currency, deposit in another, for one year. Both moves are the
+ * change of each currency measured in a common base currency.
+ */
+export function carryPair(depositRate: number, loanRate: number, depositMove: number, loanMove: number) {
+  // Change of the deposit currency measured in the funding currency.
+  const relative = (1 + depositMove) / (1 + loanMove) - 1;
+  const net = carryTrade({ investmentRate: depositRate, borrowingRate: loanRate, years: 1, spot: 1, endSpot: 1 + relative });
+  return { net: net.netReturn, breakEvenMove: net.breakEvenMove, relativeMove: toRate(relative) };
+}

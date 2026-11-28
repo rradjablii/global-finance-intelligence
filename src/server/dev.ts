@@ -10,11 +10,11 @@ loadEnvFile();
 const config = loadConfig();
 
 try {
-  const { db, applied, seeded } = await bootstrap(config);
+  const { db, applied } = await bootstrap(config);
   if (applied.length) console.log(`[db] applied ${applied.length} migration(s)`);
-  if (seeded) console.log("[db] seeded SIMULATED development fixtures");
 
-  const api = getRequestListener(createApp(db, config).fetch);
+  const app = createApp(db, config);
+  const api = getRequestListener(app.fetch);
   const server = createServer();
   const vite = await createVite({ root: ROOT, server: { middlewareMode: true, hmr: { server } }, appType: "spa" });
   server.on("request", (req, res) => (req.url?.startsWith("/api/") ? api(req, res) : vite.middlewares(req, res)));
@@ -23,7 +23,15 @@ try {
     await db.close();
     process.exit(1);
   });
-  server.listen(config.port, "127.0.0.1", () => console.log(`\n  Global Financial Intelligence → http://localhost:${config.port}\n`));
+  server.listen(config.port, "127.0.0.1", async () => {
+    console.log(`\n  Global Financial Intelligence → http://localhost:${config.port}\n`);
+    // An empty database loads public data once, in the background.
+    const loaded = (await db.query("SELECT 1 FROM data_ingestion_jobs WHERE status = 'succeeded' LIMIT 1")).length > 0;
+    if (config.autoFetch && !loaded) {
+      console.log("[data] first run: fetching public data in the background (a few minutes)");
+      await app.request("http://localhost/api/ingest/all", { method: "POST", headers: config.adminToken ? { authorization: `Bearer ${config.adminToken}` } : {} });
+    }
+  });
 
   let closing = false;
   const stop = async () => {
