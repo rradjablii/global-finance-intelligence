@@ -1,0 +1,35 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #080d16;
+  --color-panel: #0e1523;
+  --color-panel2: #141d2e;
+  --color-line: #1f2a3f;
+  --color-ink: #e6ebf3;
+  --color-muted: #8793aa;
+  --color-accent: #d6a94a;
+  --color-good: #3fbf8f;
+  --color-bad: #e5685f;
+  --color-info: #5b9bf0;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+html { color-scheme: dark; }
+body { @apply bg-bg text-ink text-[13px] antialiased; }
+a { @apply hover:text-accent; }
+input, select, textarea {
+  @apply bg-panel2 border border-line rounded px-2 py-1.5 text-ink outline-none focus:border-accent min-w-0;
+}
+input[type="checkbox"] { accent-color: var(--color-accent); }
+.num { font-variant-numeric: tabular-nums; }
+.btn { @apply rounded border border-line bg-panel2 px-3 py-1.5 hover:border-accent disabled:opacity-40 cursor-pointer; }
+.btn-primary { @apply border-accent bg-accent text-bg font-semibold hover:brightness-110; }
+.maplibregl-popup-content { background: var(--color-panel2) !important; color: var(--color-ink); border: 1px solid var(--color-line); }
+.maplibregl-popup-tip { display: none; }
+
+@media print {
+  html { color-scheme: light; }
+  body { background: white; color: black; --color-panel: white; --color-panel2: white; --color-ink: black; --color-muted: #444; --color-line: #bbb; }
+  aside, header, .no-print { display: none !important; }
+}
