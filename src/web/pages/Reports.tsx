@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { api, request, useData } from "../lib/api.ts";
+import { api, isLocked, request, useApp, useData } from "../lib/api.ts";
 import { Card, Empty, Page, Select, SimTag, State, Table } from "../components/ui.tsx";
 
 const linkFor = (type: string, id: string) =>
@@ -16,6 +16,17 @@ async function download(id: string, title: string, format: "csv" | "pdf") {
 }
 
 export default function Reports() {
+  const { meta } = useApp();
+  if (isLocked(meta))
+    return (
+      <Page title="Research & reports">
+        <Card><p>Saved research is private. Enter the admin token under <Link className="underline" to="/settings">Settings</Link> to use workspaces and reports.</p></Card>
+      </Page>
+    );
+  return <Research />;
+}
+
+function Research() {
   const ws = useData("/workspaces");
   const reports = useData("/reports");
   const [active, setActive] = useState("default");

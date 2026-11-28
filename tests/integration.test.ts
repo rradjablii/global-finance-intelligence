@@ -11,7 +11,7 @@ import { loadConfig } from "../src/server/config.ts";
 import { rateFinder } from "../src/server/services/finder.ts";
 import { listProducts } from "../src/server/repos/products.ts";
 import { ingest, parseCsv } from "../src/server/ingest/index.ts";
-import { loadMarket } from "../src/server/services/market.ts";
+import { clearMarketCache, loadMarket, setMarketCache } from "../src/server/services/market.ts";
 import { DEFAULT_ASSUMPTIONS, scanOpportunities } from "../src/server/services/opportunities.ts";
 import { csvCell } from "../src/server/services/reports.ts";
 
@@ -122,6 +122,27 @@ describe("opportunity scanner", () => {
   it("produces nothing without data", async () => {
     const r = await scan({ includeSimulated: false });
     expect(Object.values(r.rankings).every((list) => list.length === 0)).toBe(true);
+  });
+});
+
+describe("market cache", () => {
+  it("shares one read until cleared, and is off by default", async () => {
+    let reads = 0;
+    const counting = { query: (sql: string, p?: unknown[]) => (reads++, db.query(sql, p)) } as typeof db;
+    await loadMarket(counting, true);
+    await loadMarket(counting, true);
+    expect(reads).toBe(6);
+    setMarketCache(60_000);
+    try {
+      reads = 0;
+      await Promise.all([loadMarket(counting, true), loadMarket(counting, true)]);
+      expect(reads).toBe(3);
+      clearMarketCache();
+      await loadMarket(counting, true);
+      expect(reads).toBe(6);
+    } finally {
+      setMarketCache(0);
+    }
   });
 });
 

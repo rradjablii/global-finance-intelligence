@@ -44,6 +44,9 @@ export default function Data() {
   return (
     <Page title="Data sources & ingestion" subtitle="All values come from these public sources. History and revisions are preserved.">
       <State loading={loading} error={error} />
+      {meta.production ? (
+        <Card title="Refreshing data"><p>This deployment does not fetch data from web requests. The owner refreshes it by running <code>npm run data:fetch</code> against the database.</p></Card>
+      ) : (
       <Card title="Fetch public data" actions={<button className="btn btn-primary" disabled={running.length > 0} onClick={() => start("all")}>{running.length ? `Running (${running.length} left)…` : "Refresh everything"}</button>} note="Requests go from this machine to the provider and contain no personal data. After loading, reload other pages to see new values.">
         {message && <p className="text-bad mb-2">{message}</p>}
         <div className="grid md:grid-cols-2 xl:grid-cols-4 gap-2">
@@ -57,6 +60,7 @@ export default function Data() {
           ))}
         </div>
       </Card>
+      )}
       {data && (
         <>
           <Card title="Ingestion jobs">

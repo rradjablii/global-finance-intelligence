@@ -43,7 +43,7 @@ src/server/   db (adapter, migrations, seed), repos, services, ingest, api
 src/web/      React UI (pages, components)
 src/shared/   reference data
 tests/        calculation and integration tests
-api/          Vercel entry point (untested)
+scripts/      Vercel build
 ```
 
 Stack: TypeScript, React 19, Vite, Tailwind 4, ECharts, MapLibre (offline map), Hono, Zod,

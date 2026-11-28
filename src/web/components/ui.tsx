@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { api, useApp, useData } from "../lib/api.ts";
+import { api, isLocked, useApp, useData } from "../lib/api.ts";
 import { num, scoreColor } from "../lib/format.ts";
 
 export function Page({ title, subtitle, actions, children }: { title: string; subtitle?: ReactNode; actions?: ReactNode; children: ReactNode }) {
@@ -203,8 +203,9 @@ export function ScoreBreakdown({ score }: { score: any }) {
 }
 
 export function SaveButton({ type, id, label, snapshot }: { type: string; id: string; label: string; snapshot?: unknown }) {
-  const { data } = useData("/workspaces");
   const { meta } = useApp();
+  const locked = isLocked(meta);
+  const { data } = useData(locked ? null : "/workspaces");
   const [status, setStatus] = useState("");
   const [target, setTarget] = useState("default");
   const save = async () => {
@@ -216,10 +217,11 @@ export function SaveButton({ type, id, label, snapshot }: { type: string; id: st
       setStatus((e as Error).message);
     }
   };
+  if (locked) return null;
   return (
     <span className="inline-flex items-center gap-1 no-print">
       {(data?.items.length ?? 0) > 1 && <Select label="Workspace" value={target} onChange={setTarget} options={data.items.map((w: any) => [w.id, w.name])} />}
-      <button className="btn !py-0.5 !px-2" onClick={save} title={meta.authRequired ? "Requires admin token" : "Save to research"}>{status || "☆ Save"}</button>
+      <button className="btn !py-0.5 !px-2" onClick={save} title="Save to research">{status || "☆ Save"}</button>
     </span>
   );
 }

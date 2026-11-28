@@ -25,6 +25,9 @@ export const setToken = (t: string) => {
   try { sessionStorage.setItem(TOKEN, t); } catch { /* storage unavailable */ }
 };
 
+/** True when the server wants a token and this tab has none. */
+export const isLocked = (meta: any) => !!meta.authRequired && !getToken();
+
 export async function request(path: string, init: { method?: string; body?: unknown } = {}): Promise<Response> {
   const headers: Record<string, string> = {};
   if (init.body !== undefined) headers["content-type"] = "application/json";

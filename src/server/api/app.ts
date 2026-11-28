@@ -9,7 +9,7 @@ import type { Config } from "../config.ts";
 import * as S from "./schemas.ts";
 import { countrySummaries, assessments, listCountryRows } from "../services/countries.ts";
 import { bankSummaries, peerMedians } from "../services/banks.ts";
-import { loadMarket } from "../services/market.ts";
+import { clearMarketCache, loadMarket } from "../services/market.ts";
 import { listProducts } from "../repos/products.ts";
 import { scanOpportunities } from "../services/opportunities.ts";
 import { rateFinder } from "../services/finder.ts";
@@ -106,7 +106,7 @@ export function createApp(db: Db, config: Config) {
     const currencies = await db.query("SELECT code, name FROM currencies ORDER BY code");
     const countries = (await listCountryRows(db)).map((x) => ({ iso3: x.iso3, name: x.name, currency: x.currency_code, region: x.region_code, regionName: x.region_name }));
     return c.json({
-      database: db.kind, allowFixtures: config.allowFixtures, authRequired: !!config.adminToken || config.production,
+      database: db.kind, production: config.production, allowFixtures: config.allowFixtures, authRequired: !!config.adminToken || config.production,
       fredConfigured: !!config.fredApiKey, observationCounts: counts, currencies, countries,
       models: MODELS, ratioDefinitions: RATIO_DEFINITIONS, scenarios: SCENARIOS,
       indicators: await db.query("SELECT code, name, unit, category FROM economic_indicators ORDER BY category, code"),
@@ -387,7 +387,11 @@ export function createApp(db: Db, config: Config) {
     })();
     return c.json({ started: queue }, 202);
   });
-  app.post("/import", async (c) => c.json(await importRecords(db, await body(c, importSchema)), 201));
+  app.post("/import", async (c) => {
+    const result = await importRecords(db, await body(c, importSchema));
+    clearMarketCache();
+    return c.json(result, 201);
+  });
 
   return app;
 }

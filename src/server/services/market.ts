@@ -39,7 +39,27 @@ function group<T>(rows: T[], key: (r: T) => string): Map<string, T[]> {
 
 const OBS_COLUMNS = `period_end AS period, published_at AS "publishedAt", value, data_class AS "dataClass", source_id AS "sourceId", source_url AS "sourceUrl"`;
 
-export async function loadMarket(q: Queryable, includeSimulated: boolean) {
+/**
+ * Optional cache of the raw rows, for deployments where every read crosses the
+ * network. Off by default; the Vercel entry turns it on.
+ */
+let cacheMs = 0;
+let cached = new WeakMap<Queryable, { at: number; rows: ReturnType<typeof readRows> }>();
+export const setMarketCache = (ms: number) => void (cacheMs = ms);
+export const clearMarketCache = () => void (cached = new WeakMap());
+
+function rawRows(q: Queryable) {
+  if (!cacheMs) return readRows(q);
+  const hit = cached.get(q);
+  if (hit && Date.now() - hit.at < cacheMs) return hit.rows;
+  // The promise is cached, so concurrent requests share one read.
+  const rows = readRows(q);
+  cached.set(q, { at: Date.now(), rows });
+  rows.catch(() => cached.delete(q));
+  return rows;
+}
+
+async function readRows(q: Queryable) {
   const econ = await q.query<Obs & { key: string }>(
     `SELECT country_iso3 || ':' || indicator_code AS key, ${OBS_COLUMNS} FROM economic_observations ORDER BY id`,
   );
@@ -51,6 +71,11 @@ export async function loadMarket(q: Queryable, includeSimulated: boolean) {
     `SELECT quote_currency AS key, rate_date AS period, published_at AS "publishedAt", rate AS value,
        data_class AS "dataClass", source_id AS "sourceId", NULL AS "sourceUrl" FROM exchange_rates WHERE base_currency = 'EUR' ORDER BY id`,
   );
+  return { econ, rates, fx };
+}
+
+export async function loadMarket(q: Queryable, includeSimulated: boolean) {
+  const { econ, rates, fx } = await rawRows(q);
   const econMap = group(econ, (r) => r.key);
   const rateMap = group(rates, (r) => r.key);
   const fxMap = new Map([...group(fx, (r) => r.key)].map(([k, v]) => [k, selectSeries(v, includeSimulated)]));

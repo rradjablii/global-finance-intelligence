@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "tsx src/server/dev.ts",
     "build": "tsc --noEmit && vite build",
+    "build:vercel": "npm run build && node scripts/build-vercel.mjs",
     "start": "NODE_ENV=production tsx src/server/start.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -44,6 +45,7 @@
     "@types/topojson-client": "^3.1.5",
     "@types/topojson-specification": "^1.0.5",
     "@vitejs/plugin-react": "^6.3.0",
+    "esbuild": "^0.28.2",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.0",

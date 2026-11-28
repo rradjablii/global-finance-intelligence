@@ -1,44 +1,64 @@
-# Deployment (future — not needed for local development)
+# Deploying to Vercel with Neon
 
-**Status: prepared but never executed.** The Vercel entry point and the `pg` adapter have not
-been run against real Vercel or Neon. Expect to debug the first deployment.
+Not needed for local development.
 
-## Before going public
-1. Check source licences, replace the shared token if several people will use it, and review the methodology.
-2. Decide who may access it. Authentication is a single shared admin token; reads of public
-   research data are open.
+**What has been verified (2026-11-29):** the production build was run locally against a real
+PostgreSQL server: migrations, all nine ingesters, the bundled API function behind a stand-in
+for Vercel's routing, token protection, reports and exports, and the UI. **Not verified:** an
+actual Vercel deployment and Neon itself.
+
+## How it is built
+`npm run build:vercel` writes [Build Output API](https://vercel.com/docs/build-output-api/v3)
+files to `.vercel/output`: the static UI and one bundled function (`src/server/vercel.ts`).
+`vercel.json` points Vercel at that command. Nothing else needs configuring.
 
 ## Steps
-1. **GitHub:** create a private repository and push. `.gitignore` already excludes `.env*` and `.data/`.
-2. **Vercel:** import the repository. `vercel.json` sets the build, output directory and rewrites.
-3. **Neon:** add it from the Vercel Marketplace (Storage → Neon).
-4. **Environment variables** (Vercel project settings):
-   - `DATABASE_URL` — the **pooled** connection string (host contains `-pooler`).
-   - `ADMIN_TOKEN` — long random value. Without it all writes are refused.
-   - `FRED_API_KEY` — optional.
-5. **Migrations and reference data**, from your machine with the **direct** (unpooled) string:
+1. **Import** the GitHub repository in Vercel. Leave the framework preset and build settings as
+   detected from `vercel.json`.
+2. **Database:** add Neon from the project's Storage tab. Pick a region and set the function
+   region (Project Settings → Functions) to the same one.
+3. **Environment variables:**
+   - `DATABASE_URL` — the **pooled** string (host contains `-pooler`).
+   - `ADMIN_TOKEN` — long random value, for example `openssl rand -hex 32`. Without it every
+     write and all saved research are refused.
+   - `FRED_API_KEY` is **not** needed on Vercel; it is only used where `data:fetch` runs.
+4. **Create tables and load data** from your Mac with the **direct** (not pooled) string. A
+   leading space keeps the command out of shell history if `HIST_IGNORE_SPACE` is set.
    ```sh
    DATABASE_URL='postgres://…' npm run db:seed
+   DATABASE_URL='postgres://…' npm run data:fetch
    ```
-   This migrates and loads reference data only.
-6. **Data:** `DATABASE_URL='postgres://…' npm run data:fetch`. Ingestion is refused inside web
-   requests in production; schedule this command in CI or a worker (it is idempotent). A Vercel
-   Cron route has not been written.
-7. **Deploy.**
+   `data:fetch` reads `FRED_API_KEY` from your local `.env`. Both commands are safe to repeat.
+5. **Redeploy** so the function picks up the variables.
 
 ## Verify
-- `/api/health` returns `{"ok":true,"database":"postgres"}`.
-- `/api/banks` is empty until `data:fetch` has run against the database.
-- `/api/workspaces` returns 401 without the token. Enter the token under Settings.
-- CSV and PDF export, and a page refresh on a deep link, work.
+- `/api/health` → `{"ok":true,"database":"postgres"}`.
+- `/banks` and `/carry` show data.
+- `/reports` asks for a token; after entering it under Settings, saving and PDF export work.
 
-## Rollback and troubleshooting
-- Roll back the app with Vercel's "Promote" on an earlier deployment.
-- Migrations are forward-only. Take a Neon branch before migrating and restore from it if needed.
-- Module resolution errors for `.ts` imports in the function are the likeliest first failure;
-  bundling `api/index.ts` ahead of time is the fallback.
-- Connection exhaustion: confirm the pooled string is in use.
+## Running it
+- **Refresh data** by repeating `data:fetch`. There is no scheduled job.
+- **New migrations:** run `db:seed` against the database before deploying code that needs them.
+- The function caches observations for 5 minutes, so new data can take that long to appear.
+- A full uncached read is about 3 MB of database transfer; watch Neon's transfer allowance.
+- Pages and public API reads are open to anyone with the URL. The token protects writes, saved
+  research, settings and import only. Rate limiting is per function instance.
+
+## Troubleshooting
+| Symptom | Cause |
+|---|---|
+| 503 `not_configured` | `DATABASE_URL` missing or unreachable; see function logs |
+| 500 on every data page | Tables not created: run `db:seed` |
+| Pages load but are empty | Run `data:fetch` |
+| 401 when saving | Token missing or different from `ADMIN_TOKEN` |
+
+Roll back with "Promote to Production" on an earlier deployment. Migrations are forward-only;
+take a Neon branch before applying new ones.
 
 ## Self-hosting instead
-`npm run build && npm start` serves UI and API. Production mode does not auto-fetch and requires
-`ADMIN_TOKEN` for writes. Set `HOST=0.0.0.0` only behind TLS and access control.
+`npm run build && npm start`. Set `HOST=0.0.0.0` only behind TLS and access control.
+
+## Before publishing it widely
+Check each data source's licence, including the banks' product-data terms; replace the shared
+token if more than one person will write; and get the methodology and any legal obligations
+around presenting financial rankings reviewed.

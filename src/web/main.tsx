@@ -2,7 +2,7 @@ import { lazy, StrictMode, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from "react-router";
 import "./styles.css";
-import { api, AppContext, DEFAULT_PREFS, type Prefs } from "./lib/api.ts";
+import { api, AppContext, DEFAULT_PREFS, isLocked, type Prefs } from "./lib/api.ts";
 import { State } from "./components/ui.tsx";
 
 const Overview = lazy(() => import("./pages/Overview.tsx"));
@@ -32,13 +32,12 @@ function App() {
   const location = useLocation();
 
   useEffect(() => {
-    Promise.all([api("/meta"), api<Partial<Prefs>>("/settings").catch(() => ({}))]).then(
-      ([m, saved]) => {
-        setState({ ...DEFAULT_PREFS, ...saved });
-        setMeta(m);
-      },
-      (e) => setError(e.message),
-    );
+    (async () => {
+      const m = await api("/meta");
+      const saved = isLocked(m) ? {} : await api<Partial<Prefs>>("/settings").catch(() => ({}));
+      setState({ ...DEFAULT_PREFS, ...saved });
+      setMeta(m);
+    })().catch((e) => setError(e.message));
   }, []);
   useEffect(() => setMenu(false), [location.pathname]);
 
@@ -68,7 +67,7 @@ function App() {
           <header className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-1.5 text-[11px]">
             {empty ? (
               <Link to="/data" className="rounded border border-accent/60 bg-accent/10 px-2 py-0.5 text-accent">
-                No data loaded yet. The first fetch runs automatically and takes a few minutes; see Data sources, then reload.
+                No data loaded yet. See Data sources.
               </Link>
             ) : (
               <span className="text-muted">Public official and bank-published data. Check each figure's date and source.</span>

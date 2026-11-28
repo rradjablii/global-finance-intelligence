@@ -50,6 +50,6 @@ token. Request body limit 1 MB, security headers, per-process rate limit, no sec
 browser, CSV formula neutralisation, generic 500 messages.
 
 ## Future production
-Vercel (static UI plus one function) with Neon through the pooled connection; ingestion and
+Vercel (static UI plus one bundled function, see DEPLOYMENT.md) with Neon through the pooled connection; ingestion and
 any heavy simulation in a scheduled worker; a shared rate-limit store and real user accounts
 before multi-user use. A Python quant service could sit behind the `core` interfaces later.
