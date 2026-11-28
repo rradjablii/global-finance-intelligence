@@ -6,7 +6,7 @@ A local-first financial research platform: country, bank and product intelligenc
 opportunity scanner, risk and stress analysis, a quantitative lab and exportable reports.
 
 > All values come from public official or bank-published sources; the app contains no
-> simulated data. Coverage is partial and uneven (see IMPLEMENTATION_STATUS.md). Nothing
+> simulated data. Coverage is partial and uneven (see DATA_SOURCES.md). Nothing
 > here is investment advice, a credit rating or an offer.
 
 ## Quick start
@@ -54,4 +54,4 @@ hand-written; shadcn/ui was not needed.
 
 [Local development](LOCAL_DEVELOPMENT.md) · [Architecture](ARCHITECTURE.md) ·
 [Financial methodology](FINANCIAL_METHODOLOGY.md) · [Data sources](DATA_SOURCES.md) ·
-[Deployment (later)](DEPLOYMENT.md) · [Implementation status](IMPLEMENTATION_STATUS.md)
+[Deployment (later)](DEPLOYMENT.md)

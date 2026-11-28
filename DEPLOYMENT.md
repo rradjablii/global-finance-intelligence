@@ -4,7 +4,7 @@
 been run against real Vercel or Neon. Expect to debug the first deployment.
 
 ## Before going public
-1. Read the "Before production" list in IMPLEMENTATION_STATUS.md.
+1. Check source licences, replace the shared token if several people will use it, and review the methodology.
 2. Decide who may access it. Authentication is a single shared admin token; reads of public
    research data are open.
 
