@@ -6,7 +6,7 @@ export const CURRENCIES: Record<string, string> = {
   HKD: "Hong Kong dollar", PLN: "Polish zloty", CZK: "Czech koruna", HUF: "Hungarian forint", RON: "Romanian leu",
   TRY: "Turkish lira", BRL: "Brazilian real", MXN: "Mexican peso", INR: "Indian rupee", IDR: "Indonesian rupiah",
   MYR: "Malaysian ringgit", THB: "Thai baht", KRW: "South Korean won", ZAR: "South African rand", SAR: "Saudi riyal",
-  AED: "UAE dirham", QAR: "Qatari riyal", BHD: "Bahraini dinar", KWD: "Kuwaiti dinar", CNY: "Chinese yuan", AZN: "Azerbaijani manat",
+  AED: "UAE dirham", QAR: "Qatari riyal", BHD: "Bahraini dinar", KWD: "Kuwaiti dinar", CNY: "Chinese yuan", AZN: "Azerbaijani manat", NZD: "New Zealand dollar", RUB: "Russian rouble",
 };
 
 /** [iso3, iso2, isoNumeric, name, region, currency, phase, lat, lon] */
@@ -30,7 +30,8 @@ export const COUNTRIES: [string, string, string, string, keyof typeof REGIONS, s
   ["ZAF","ZA","710","South Africa","MEA","ZAR",2,-29,25], ["SAU","SA","682","Saudi Arabia","MEA","SAR",2,24,45],
   ["ARE","AE","784","United Arab Emirates","MEA","AED",2,24,54], ["QAT","QA","634","Qatar","MEA","QAR",2,25.3,51.2],
   ["BHR","BH","048","Bahrain","MEA","BHD",2,26,50.5], ["KWT","KW","414","Kuwait","MEA","KWD",2,29.3,47.6],
-  ["CHN","CN","156","China","APAC","CNY",2,35,104], ["AZE","AZ","031","Azerbaijan","CIS","AZN",2,40.3,47.6],
+  ["CHN","CN","156","China","APAC","CNY",2,35,104], ["AZE","AZ","031","Azerbaijan","CIS","AZN",2,40.3,47.6], ["NZL","NZ","554","New Zealand","APAC","NZD",2,-41,174],
+  ["RUS","RU","643","Russia","EUR","RUB",2,60,90],
 ];
 
 /** [code, name, unit, category, World Bank series id or null] */

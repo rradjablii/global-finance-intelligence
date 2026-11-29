@@ -13,6 +13,10 @@ Terms change; confirm each provider's current licence before redistributing or c
 | EBA (`eba`) | EU/EEA bank statements, year-end 2024, covered countries only | Public files (about 140 MB) | Attribution | **Discontinued by the EBA; will not update** | verified_official |
 | APRA (`apra`) | Capital and liquidity of 8 Australian banks, June figures | Public XLSX | CC BY 3.0 AU | Quarterly | verified_official |
 | Australian banks (`cdr`) | Deposit and loan products of 8 banks (Consumer Data Right product reference data) | Public APIs, no key | Each bank's terms | Continuous | verified_institutional |
+| BIS (`cpi`) | Monthly consumer price index from 2015, 40-odd areas including the euro area. **No Azerbaijan series** | Public API | Attribution | Monthly | verified |
+| BIS (`bisfx`) | AZN, SAR, AED, QAR, BHD, KWD, RUB month-end rates, crossed to EUR with ECB USD | Public API | Attribution | Monthly | derived |
+| IMF (`imf`) | World Economic Outlook inflation forecasts, current year +5 | Public API | IMF terms | April, October | forecast |
+| ECB daily (on demand) | Latest reference rates for the calculator, cached 1 hour, not stored. Falls back to month-end. `LIVE_RATES=false` disables | Public API | Attribution | Daily | latest available |
 | Manual import | Anything with a citable document | `POST /api/import` | Per document | Ad hoc | chosen at import |
 
 All were run successfully on 2026-11-28/29. FRED had no 10Y or 3M series for a number of

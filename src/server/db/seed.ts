@@ -25,6 +25,7 @@ export async function seedReference(db: Db): Promise<void> {
       { id: "bis", name: "Bank for International Settlements", url: "https://data.bis.org", license: "BIS terms of use; attribution required", access: "Public API, no key" },
       { id: "fred", name: "Federal Reserve Economic Data", url: "https://fred.stlouisfed.org", license: "FRED terms; some series are third-party copyright", access: "API key required" },
       { id: "manual", name: "Manually verified records", url: null, license: "Depends on the cited document", access: "Import endpoint" },
+      { id: "imf", name: "International Monetary Fund", url: "https://www.imf.org", license: "IMF terms; attribution required", access: "Public API, no key" },
       { id: "fdic", name: "Federal Deposit Insurance Corporation", url: "https://www.fdic.gov", license: "US government public data", access: "Public API, no key" },
       { id: "eba", name: "European Banking Authority", url: "https://www.eba.europa.eu", license: "Reuse with attribution", access: "Public files" },
       { id: "apra", name: "Australian Prudential Regulation Authority", url: "https://www.apra.gov.au", license: "CC BY 3.0 AU", access: "Public files" },
@@ -41,6 +42,9 @@ export async function seedReference(db: Db): Promise<void> {
       { id: "fdic", provider_id: "fdic", name: "BankFind financials", url: "https://banks.data.fdic.gov", is_fixture: false, refresh_frequency: "Quarterly (year-ends used)" },
       { id: "eba_te", provider_id: "eba", name: "2025 EU-wide Transparency Exercise", url: "https://www.eba.europa.eu", is_fixture: false, refresh_frequency: "Discontinued; static" },
       { id: "apra", provider_id: "apra", name: "ADI centralised publication", url: "https://www.apra.gov.au", is_fixture: false, refresh_frequency: "Quarterly (June used)" },
+      { id: "bis_cpi", provider_id: "bis", name: "Monthly consumer price indices", url: "https://data.bis.org/topics/CPI", is_fixture: false, refresh_frequency: "Monthly" },
+      { id: "bis_xru", provider_id: "bis", name: "Exchange rates not published by the ECB", url: "https://data.bis.org/topics/XRU", is_fixture: false, refresh_frequency: "Monthly" },
+      { id: "imf_weo", provider_id: "imf", name: "World Economic Outlook inflation forecasts", url: "https://www.imf.org/external/datamapper", is_fixture: false, refresh_frequency: "April and October" },
       { id: "cdr_au", provider_id: "cdr", name: "Consumer Data Right product data", url: "https://consumerdatastandards.gov.au", is_fixture: false, refresh_frequency: "Continuous" },
     ]);
     for (const m of MODELS) {

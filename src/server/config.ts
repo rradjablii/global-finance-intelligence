@@ -9,6 +9,7 @@ export interface Config {
   dataDir: string;
   allowFixtures: boolean;
   autoFetch: boolean;
+  liveRates: boolean;
   adminToken?: string;
   fredApiKey?: string;
   port: number;
@@ -23,6 +24,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     // The application ships no simulated data; only the test suite turns this on.
     allowFixtures: false,
     autoFetch: !production && env.AUTO_FETCH !== "false",
+    liveRates: env.LIVE_RATES !== "false",
     adminToken: env.ADMIN_TOKEN || undefined,
     fredApiKey: env.FRED_API_KEY || undefined,
     port: Number(env.PORT || 5173),

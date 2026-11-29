@@ -38,6 +38,54 @@ adverse 36-month annualised trend repeated (used for ranking); worst historical 
 from policy rates. Bases: national averages, or policy / 3-month rate with a loan margin
 (the deposit side then earns the benchmark itself).
 
+## Real-return engine (`src/core/accrual.ts`, `realreturn.ts`, `inflation.ts`)
+Exchange rates here are **base currency per unit of deposit currency**.
+
+**Deposit schedule.** Periodic compounding applies `(1 + r/m)` per contractual period, with a
+fractional exponent for stubs; simple interest uses the chosen day count; custom schedules
+capitalise at listed dates. Withholding is deducted whenever interest is credited. Paid-out
+interest earns the reinvestment rate (simple). A mid-period rate change splits the period.
+Early withdrawal ends the schedule at that date, optionally at a penalty rate for the whole
+holding and/or forfeiting a share of interest, plus a fixed charge. With periodic payouts the
+penalty rate is applied to the whole period as a clawback.
+
+**Conversion and cost.**
+```
+principal = (capital − entry fees) / (spot0 × (1 + spread in))
+foreign end = balance − foreign fees − monthly fee × months started
+final = foreign end × spot1 × (1 − spread out) − exit fees − home tax − currency-gain tax
+home tax = max(0, rate × interest × spot1 − credited withholding)   (assessed at maturity)
+nominal = final / capital − 1
+real = (1 + nominal) / (CPI1/CPI0) − 1;   real profit = final / (CPI1/CPI0) − capital
+```
+Decomposition: interest and withholding at spot0; currency effect = (principal + interest −
+withholding − foreign fees) × (spot1 − spot0); taxes; costs. The four sum exactly to nominal
+profit. Break-even rates solve final = capital, and final = capital × CPI factor.
+
+**Inflation.** Finished periods use index levels of the start and end months, or nothing.
+Future periods use IMF forecasts compounded by calendar days, the latest published
+year-on-year rate held constant, or the user's figure, each labelled.
+
+**Currency scenarios.** Unchanged; recent trend (annualised change over 36 months); ±1σ of the
+last 60 monthly returns scaled by √t; user-defined. None is a forecast. Pegged currencies
+show near-zero volatility and are flagged, since devaluation risk is invisible in history.
+
+**Comparison ranking.** "Cautious" = unchanged rate, or the recent trend if that is worse.
+No composite score is formed.
+
+**Carry.** Borrow `L` funding units, convert at the cross with spread, deposit, convert back.
+`profit = (deposit balance × end cross − L × (1 + rb × t)) × funding rate to base − fees − tax`
+on positive profit. With margin, returns are on equity and real equity return is
+`(1 + R)/CPI − 1`; without, return is on notional and only the profit is deflated.
+Covered: the end cross is a forward quote, or the CIP estimate
+`S × (1 + r_fund t)/(1 + r_invest t)` less half the spread, labelled theoretical.
+
+**Not modelled:** margin calls, collateral, credit approval, amortising funding, progressive
+or treaty tax rules, bid/ask from markets, hedge mismatch under variable rates.
+
+**Precision.** Interest accrual uses 34-digit decimals; conversion and statistics use double
+precision. Rounding is for display only.
+
 ## Covered interest parity
 `F = S × (1 + r_d·t) / (1 + r_f·t)`. The two round trips use the correct bid/ask side and
 subtract transaction costs. No forward quotes are connected, so the scanner currently shows nothing here. Only 3-month tenors are scanned; money-market bid/ask is assumed

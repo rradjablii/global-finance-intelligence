@@ -18,6 +18,12 @@ export const assumptionsSchema = z.object({
   fundingMargin: num(0, 0.5).default(DEFAULT_ASSUMPTIONS.fundingMargin),
 });
 
+export const contextQuery = z.object({
+  base: code3,
+  residence: code3,
+  destinations: z.string().regex(/^[A-Z]{3}(,[A-Z]{3}){0,9}$/, "1 to 10 country codes"),
+});
+
 export const finderQuery = z.object({
   base: code3.default("USD"),
   basis: z.enum(["bank", "policy", "interbank"]).default("bank"),

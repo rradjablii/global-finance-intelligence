@@ -8,16 +8,17 @@ import { insertMany } from "../db/insert.ts";
 import { COUNTRIES, CURRENCIES, INDICATORS } from "../../shared/reference.ts";
 import { endOfMonth, get, today, type Fetch } from "./http.ts";
 import { apra, eba, fdic } from "./banks.ts";
+import { bisCpi, bisFx, imfForecasts } from "./macro.ts";
 import { cdrAustralia } from "./products.ts";
 import { cbdCet1, fredRates, mirRates, treasuries, type RateRow } from "./rates.ts";
 
 export type { Fetch };
 /** Order matters: banks before products. */
-export const INGESTERS = ["worldbank", "ecb", "bis", "ecbrates", "fred", "fdic", "eba", "apra", "cdr"] as const;
+export const INGESTERS = ["worldbank", "ecb", "bis", "bisfx", "cpi", "imf", "ecbrates", "fred", "fdic", "eba", "apra", "cdr"] as const;
 export type IngesterId = (typeof INGESTERS)[number];
 const SOURCE: Record<IngesterId, string> = {
   worldbank: "worldbank_wdi", ecb: "ecb_fx", bis: "bis_policy", ecbrates: "ecb_mir", fred: "fred_series",
-  fdic: "fdic", eba: "eba_te", apra: "apra", cdr: "cdr_au",
+  fdic: "fdic", eba: "eba_te", apra: "apra", cdr: "cdr_au", bisfx: "bis_xru", cpi: "bis_cpi", imf: "imf_weo",
 };
 export function parseCsv(text: string): Record<string, string>[] {
   const rows: string[][] = [];
@@ -119,7 +120,7 @@ async function worldbank(db: Db, f: Fetch) {
 }
 
 async function ecb(db: Db, f: Fetch) {
-  const wanted = Object.keys(CURRENCIES).filter((c) => !["EUR", "SAR", "AED", "QAR", "BHD", "KWD", "AZN"].includes(c));
+  const wanted = Object.keys(CURRENCIES).filter((c) => !["EUR", "SAR", "AED", "QAR", "BHD", "KWD", "AZN", "RUB"].includes(c));
   const res = await get(f, `https://data-api.ecb.europa.eu/service/data/EXR/M.${wanted.join("+")}.EUR.SP00.E?startPeriod=2016-01&format=csvdata`);
   const rows = parseCsv(await res.text())
     .filter((r) => Number(r.OBS_VALUE) > 0 && endOfMonth(r.TIME_PERIOD) <= today())
@@ -205,7 +206,7 @@ export async function ingest(db: Db, id: IngesterId, opts: { fetch?: Fetch; fred
   const finish = (status: string, i: number, s: number, message: string | null) =>
     db.query("UPDATE data_ingestion_jobs SET status = $2, finished_at = now(), rows_inserted = $3, rows_skipped = $4, message = $5 WHERE id = $1", [jobId, status, i, s, message]);
   try {
-    const run = { worldbank, ecb, bis, ecbrates, fdic, eba, apra, cdr: cdrAustralia, fred: () => fred(db, f, opts.fredApiKey!) };
+    const run = { worldbank, ecb, bis, bisfx: bisFx, cpi: bisCpi, imf: imfForecasts, ecbrates, fdic, eba, apra, cdr: cdrAustralia, fred: () => fred(db, f, opts.fredApiKey!) };
     const r = await run[id](db, f);
     await finish("succeeded", r.inserted, r.skipped, r.message);
     return { source: id, status: "succeeded" as const, ...r };

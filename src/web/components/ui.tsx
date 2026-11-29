@@ -178,7 +178,7 @@ export function ScoreBreakdown({ score }: { score: any }) {
       {score.components.map((c: any) => (
         <details key={c.key} className="border border-line rounded">
           <summary className="cursor-pointer px-2 py-1.5 flex items-center gap-2">
-            <span className="flex-1">{c.label} <span className="text-muted">({c.weight}%)</span></span>
+            <span className="flex-1">{c.label} <span className="text-muted">({c.weight}%)</span>{c.score !== null && c.coverage < 1 && <span className="ml-1 text-[10px] text-accent">partial data</span>}</span>
             <span className="h-1.5 w-24 rounded bg-panel2 overflow-hidden">
               <span className="block h-full" style={{ width: `${c.score ?? 0}%`, background: scoreColor(c.score) }} />
             </span>

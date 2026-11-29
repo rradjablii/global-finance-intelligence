@@ -3,7 +3,7 @@
 *Where Capital Finds Its Opportunity.*
 
 A local-first financial research platform: country, bank and product intelligence, an
-opportunity scanner, risk and stress analysis, a quantitative lab and exportable reports.
+opportunity scanner, risk and stress analysis, a quantitative lab, a real-return and carry engine, and exportable reports.
 
 > All values come from public official or bank-published sources; the app contains no
 > simulated data. Coverage is partial and uneven (see DATA_SOURCES.md). Nothing
@@ -33,7 +33,7 @@ US Treasuries. Data persists in `.data/`.
 | `npm run build` | Type check and build the UI to `dist/` |
 | `npm start` | Self-hosted production server (build first) |
 | `npm run db:migrate` / `db:seed` / `db:reset` | Database maintenance |
-| `npm run data:fetch [worldbank ecb bis ecbrates fred fdic eba apra cdr]` | Refresh public data |
+| `npm run data:fetch [worldbank ecb bis bisfx cpi imf ecbrates fred fdic eba apra cdr]` | Refresh public data |
 
 ## Structure
 

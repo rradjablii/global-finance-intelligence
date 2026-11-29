@@ -13,6 +13,8 @@ import { clearMarketCache, loadMarket } from "../services/market.ts";
 import { listProducts } from "../repos/products.ts";
 import { scanOpportunities } from "../services/opportunities.ts";
 import { rateFinder } from "../services/finder.ts";
+import { realReturnContext } from "../services/realreturn.ts";
+import { ecbDaily } from "../services/spot.ts";
 import { riskMatrix, stressOpportunities } from "../services/risk.ts";
 import { buildReport, toCsv, toPdf } from "../services/reports.ts";
 import { ingest, INGESTERS, type IngesterId } from "../ingest/index.ts";
@@ -175,6 +177,14 @@ export function createApp(db: Db, config: Config) {
   app.get("/opportunities", async (c) => {
     heavy(client(c));
     return c.json(await scanOpportunities(db, assumptions(c.req.query(), sim(c))));
+  });
+
+  app.get("/real-return/context", async (c) => {
+    heavy(client(c));
+    const q = S.contextQuery.parse(c.req.query());
+    // Daily rates are an enhancement: stored month-end rates are used if this fails.
+    const daily = config.liveRates ? await ecbDaily().catch(() => null) : null;
+    return c.json(await realReturnContext(db, { base: q.base, residence: q.residence, destinations: q.destinations.split(","), includeSimulated: sim(c), daily }));
   });
 
   app.get("/rate-finder", async (c) => {

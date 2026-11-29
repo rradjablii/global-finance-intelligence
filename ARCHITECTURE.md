@@ -12,7 +12,7 @@ Ingestion (CLI or local background job) ──► append-only observations
 ## Layers
 | Layer | Location | Rule |
 |---|---|---|
-| Calculations | `src/core` | No database, network or UI |
+| Calculations | `src/core` | No database, network or UI; the real-return engine also runs in the browser |
 | Database | `src/server/db` | Only `client.ts` knows the driver |
 | Repositories | `src/server/repos` | Parameterised SQL |
 | Services | `src/server/services` | Combine data and calculations |
@@ -24,7 +24,7 @@ PGlite was chosen: real PostgreSQL semantics, file persistence, no server to man
 same SQL on Neon. Its constraint is a single process, handled by a lock file.
 
 Migrations: `001` core and observations, `002` banks and products, `003` models and research,
-`004` integrity triggers, `005` country-level rates, published liquidity ratios and product rate
+`004` integrity triggers, `006` price indices and forecasts, `005` country-level rates, published liquidity ratios and product rate
 history. The triggers make observations append-only and ensure fixtures are
 always `simulated` and nothing else is (fixtures are used by tests only). Bank statements are versioned by publication date;
 `bank_ratios` is a derived audit copy. Report generation records model runs and results.

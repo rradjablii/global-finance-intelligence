@@ -80,7 +80,7 @@ export default function WorldMap({ data, onSelect }: { data: MapDatum[]; onSelec
     if (!ready || !m) return;
     const match: any[] = ["match", ["get", "name"]];
     // world-atlas names differ from ours in a few cases.
-    const alias: Record<string, string> = { "United States": "United States of America", "Czech Republic": "Czechia", "Türkiye": "Turkey", "Hong Kong": "Hong Kong" };
+    const alias: Record<string, string> = { "United States": "United States of America", "Czech Republic": "Czechia", "Türkiye": "Turkey", "Hong Kong": "Hong Kong", "Russia": "Russia", "New Zealand": "New Zealand" };
     for (const d of data) match.push(alias[d.name] ?? d.name, d.color);
     m.setPaintProperty("fill", "fill-color", data.length ? ([...match, "#18233a"] as any) : "#18233a");
     (m.getSource("points") as maplibregl.GeoJSONSource).setData({

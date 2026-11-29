@@ -125,6 +125,63 @@ describe("opportunity scanner", () => {
   });
 });
 
+describe("real-return context", () => {
+  const get = async (query: string) => {
+    const app = createApp(db, { ...loadConfig({}), allowFixtures: true, liveRates: false });
+    const r = await app.request(`http://localhost/api/real-return/context?${query}`);
+    return { status: r.status, body: (await r.json()) as any };
+  };
+  it("reports sources and gaps, and never offers a policy rate as a deposit rate", async () => {
+    const { status, body } = await get("base=USD&residence=USA&destinations=DEU,AZE");
+    expect(status).toBe(200);
+    const [de, az] = body.destinations;
+    expect(de.depositRates.every((d: any) => ["National average", "Bank offer", "Government security"].includes(d.kind))).toBe(true);
+    expect(de.spot).toMatchObject({ status: "Historical", frequency: "Month-end" });
+    expect(az.spot).toBeNull(); // no exchange history in the fixtures
+    const rating = de.indicators.find((i: any) => i.label === "Sovereign credit rating");
+    expect(rating).toMatchObject({ value: null, status: "Unavailable" });
+    expect(body.base.cpi.latest).toBeNull();
+  });
+  it("validates the request", async () => {
+    expect((await get("base=USD&residence=USA&destinations=" + Array(11).fill("DEU").join(","))).status).toBe(400);
+    expect((await get("base=USD&residence=XXX&destinations=DEU")).status).toBe(400);
+  });
+  it("appends price index and forecast vintages without overwriting", async () => {
+    let index = 100;
+    const stub = (async (url: any) =>
+      String(url).includes("WS_LONG_CPI")
+        ? new Response(`REF_AREA,TIME_PERIOD,OBS_VALUE\nUS,2024-01,${index}\nUS,2025-01,104\nXM,2025-01,120\n`)
+        : Response.json({ values: { PCPIPCH: { USA: { 2020: 1, [new Date().getUTCFullYear() + 1]: 2.5 } } } })) as typeof fetch;
+    expect(await ingest(db, "cpi", { fetch: stub })).toMatchObject({ inserted: 3 });
+    expect(await ingest(db, "cpi", { fetch: stub })).toMatchObject({ inserted: 0, skipped: 3 });
+    index = 101;
+    expect(await ingest(db, "cpi", { fetch: stub })).toMatchObject({ inserted: 1 });
+    expect(await count("price_indices")).toBe(4);
+    await expect(db.query("DELETE FROM price_indices")).rejects.toThrow(/append-only/);
+    // Past years are not forecasts and are not stored.
+    expect(await ingest(db, "imf", { fetch: stub })).toMatchObject({ inserted: 1 });
+    const { body } = await get("base=USD&residence=USA&destinations=USA");
+    expect(body.base.cpi.latest.value).toBeCloseTo(104 / 101 - 1, 10);
+    expect(body.base.cpi.forecasts).toHaveLength(1);
+  });
+});
+
+describe("code deployed ahead of its migration", () => {
+  it("serves the context with inflation unavailable instead of failing", async () => {
+    const old = await createDb();
+    await migrate(old);
+    await seedReference(old);
+    await old.exec("DROP TABLE price_indices; DROP TABLE inflation_forecasts");
+    const r = await createApp(old, { ...loadConfig({}), liveRates: false }).request(
+      "http://localhost/api/real-return/context?base=USD&residence=USA&destinations=DEU",
+    );
+    expect(r.status).toBe(200);
+    const body = (await r.json()) as any;
+    expect([body.base.cpi.latest, body.base.cpi.forecasts]).toEqual([null, []]);
+    await old.close();
+  });
+});
+
 describe("market cache", () => {
   it("shares one read until cleared, and is off by default", async () => {
     let reads = 0;
@@ -164,7 +221,7 @@ describe("carry finder", () => {
 });
 
 describe("API", () => {
-  const app = () => createApp(db, { ...loadConfig({}), allowFixtures: true });
+  const app = () => createApp(db, { ...loadConfig({}), allowFixtures: true, liveRates: false });
   const send = (path: string, method = "GET", body?: unknown, headers: Record<string, string> = {}, base = "http://localhost") =>
     app().request(`${base}/api${path}`, { method, headers: { "content-type": "application/json", ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
 

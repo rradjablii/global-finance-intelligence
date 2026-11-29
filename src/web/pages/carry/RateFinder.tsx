@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { useApp, useData } from "../lib/api.ts";
-import { CATEGORY, num, pct, signed } from "../lib/format.ts";
-import { Card, Empty, Field, Page, ScorePill, Select, State, Table, Tabs } from "../components/ui.tsx";
+import { useApp, useData } from "../../lib/api.ts";
+import { CATEGORY, num, pct, signed } from "../../lib/format.ts";
+import { Card, Empty, Field, ScorePill, Select, State, Table, Tabs } from "../../components/ui.tsx";
 
 const BASIS: [string, string][] = [
   ["bank", "National bank averages (deposit and loan)"],
@@ -13,7 +13,7 @@ const BASIS: [string, string][] = [
 const colored = (v: number | null | undefined) => <span className={v == null ? "" : v >= 0 ? "text-good" : "text-bad"}>{pct(v)}</span>;
 const dated = (r: any) => (r ? <>{pct(r.value)}<div className="text-[10px] text-muted">{r.period.slice(0, 7)}</div></> : <span className="text-muted">no data</span>);
 
-export default function Finder() {
+export default function RateFinder() {
   const { meta } = useApp();
   const [f, setF] = useState({ base: "USD", basis: "bank", margin: 1, amount: 100000, borrow: "", deposit: "" });
   const [tab, setTab] = useState("pairs");
@@ -49,7 +49,8 @@ export default function Finder() {
   const s = data?.selected;
 
   return (
-    <Page title="Carry trade finder" subtitle={`Find cheap money and high deposit rates, and see what is left after the currency moves. Everything is also shown in ${base} terms.`}>
+    <div className="space-y-4">
+      <p className="text-muted">Where money is cheap and where it pays: national, policy or market rates, also shown in {base} terms. For real, after-cost results use the other tabs.</p>
       <Card>
         <div className="flex flex-wrap items-end gap-3">
           <Field label="My currency"><Select label="My currency" value={f.base} onChange={(v) => set({ base: v })} options={meta.currencies.map((c: any) => [c.code, c.code])} /></Field>
@@ -121,6 +122,6 @@ export default function Finder() {
           </p>
         )}
       </State>
-    </Page>
+    </div>
   );
 }

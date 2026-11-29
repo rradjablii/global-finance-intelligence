@@ -6,7 +6,7 @@ import { api, AppContext, DEFAULT_PREFS, isLocked, type Prefs } from "./lib/api.
 import { State } from "./components/ui.tsx";
 
 const Overview = lazy(() => import("./pages/Overview.tsx"));
-const Finder = lazy(() => import("./pages/Finder.tsx"));
+const CarryPage = lazy(() => import("./pages/carry/index.tsx"));
 const Countries = lazy(() => import("./pages/Countries.tsx"));
 const Country = lazy(() => import("./pages/Country.tsx"));
 const Banks = lazy(() => import("./pages/Banks.tsx"));
@@ -20,7 +20,7 @@ const Data = lazy(() => import("./pages/Data.tsx"));
 const Settings = lazy(() => import("./pages/Settings.tsx"));
 
 const NAV: [string, string][] = [
-  ["/", "Global overview"], ["/carry", "Carry trade finder"], ["/countries", "Countries"], ["/banks", "Banks"], ["/products", "Products"], ["/opportunities", "Opportunity scanner"],
+  ["/", "Global overview"], ["/carry", "Carry & real return"], ["/countries", "Countries"], ["/banks", "Banks"], ["/products", "Products"], ["/opportunities", "Opportunity scanner"],
   ["/risk", "Risk intelligence"], ["/lab", "Research lab"], ["/reports", "Reports"], ["/data", "Data sources"], ["/settings", "Settings"],
 ];
 
@@ -78,7 +78,7 @@ function App() {
             <Suspense fallback={<State loading />}>
               <Routes>
                 <Route path="/" element={<Overview />} />
-                <Route path="/carry" element={<Finder />} />
+                <Route path="/carry" element={<CarryPage />} />
                 <Route path="/countries" element={<Countries />} />
                 <Route path="/countries/:iso3" element={<Country />} />
                 <Route path="/banks" element={<Banks />} />
