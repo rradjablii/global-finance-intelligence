@@ -20,7 +20,7 @@ const Data = lazy(() => import("./pages/Data.tsx"));
 const Settings = lazy(() => import("./pages/Settings.tsx"));
 
 const NAV: [string, string][] = [
-  ["/", "Global overview"], ["/carry", "Carry & real return"], ["/countries", "Countries"], ["/banks", "Banks"], ["/products", "Products"], ["/opportunities", "Opportunity scanner"],
+  ["/", "Global overview"], ["/carry", "Opportunities & carry"], ["/countries", "Countries"], ["/banks", "Banks"], ["/products", "Products"], ["/opportunities", "Opportunity scanner"],
   ["/risk", "Risk intelligence"], ["/lab", "Research lab"], ["/reports", "Reports"], ["/data", "Data sources"], ["/settings", "Settings"],
 ];
 

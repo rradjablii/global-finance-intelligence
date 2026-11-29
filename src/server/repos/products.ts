@@ -7,6 +7,7 @@ export interface ProductRow {
   annual_fee: number | null; withdrawal_restrictions: string | null; early_termination: string | null; tax_treatment: string | null;
   repayment_terms: string | null; deposit_insured: string; effective_date: string | null; last_verified_at: string | null;
   source_id: string; source_url: string | null; data_class: string;
+  comparison_rate?: number | null; conditions?: string | null;
   eligibility: { residency: string; customerType: string; status: string; note: string | null }[];
 }
 

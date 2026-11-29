@@ -8,6 +8,7 @@ import { seedReference } from "../src/server/db/seed.ts";
 import { seedFixtures } from "./fixtures.ts";
 import { createApp } from "../src/server/api/app.ts";
 import { loadConfig } from "../src/server/config.ts";
+import { requiresResidency, scanOpportunitiesGlobal } from "../src/server/services/scanner.ts";
 import { rateFinder } from "../src/server/services/finder.ts";
 import { listProducts } from "../src/server/repos/products.ts";
 import { ingest, parseCsv } from "../src/server/ingest/index.ts";
@@ -178,6 +179,69 @@ describe("code deployed ahead of its migration", () => {
     expect(r.status).toBe(200);
     const body = (await r.json()) as any;
     expect([body.base.cpi.latest, body.base.cpi.forecasts]).toEqual([null, []]);
+    await old.close();
+  });
+});
+
+describe("opportunity discovery", () => {
+  const scan = (over = {}) =>
+    scanOpportunitiesGlobal(db, {
+      base: "USD", residence: "USA", capital: 20000, months: 12, customer: "individual", risk: "very_high", loanAmount: 20000, maxLoanRate: 0.3,
+      repayment: "amortizing", spread: 0.005, taxRate: 0, accessibleOnly: false, includeSimulated: true, daily: null, ...over,
+    });
+  it("matches loans with deposits and never uses policy or mortgage rates as loans", async () => {
+    const r = await scan();
+    const all = [...r.own.offers, ...r.own.leads, ...r.borrowed.offers, ...r.borrowed.leads, ...r.misses];
+    expect(all.length).toBeGreaterThan(5);
+    const loanLegs = all.flatMap((o) => (o.loan ? [o.loan] : []));
+    expect(loanLegs.every((l) => l.kind !== "Published average" || /consumer|lending/i.test(l.product))).toBe(true);
+    expect(loanLegs.every((l) => !/home|mortgage/i.test(l.product))).toBe(true);
+    expect(all.every((o) => o.why && o.wrong.length && o.verdict && o.risk.level && o.deposit.date)).toBe(true);
+    const profits = r.borrowed.offers.map((o) => o.realProfit!);
+    expect(profits.every((p) => p > 0)).toBe(true);
+    expect(profits).toEqual([...profits].sort((a, b) => b - a));
+  });
+  it("respects risk tolerance, loan ceiling, access and the user's own offer", async () => {
+    const cautious = await scan({ risk: "low" });
+    expect([...cautious.own.offers, ...cautious.borrowed.offers].every((o) => o.risk.level === "Low")).toBe(true);
+    expect((await scan({ maxLoanRate: 0 })).coverage.loanSources).toBe(0);
+    const local = await scan({ accessibleOnly: true });
+    expect([...local.own.offers, ...local.borrowed.offers].every((o) => o.deposit.country === "USA")).toBe(true);
+    const mine = await scan({ ownLoan: { rate: 0.001, country: "USA" } });
+    expect(mine.borrowed.offers.some((o) => o.loan!.kind === "Your offer")).toBe(true);
+  });
+  it("excludes products whose published conditions require residency elsewhere", async () => {
+    expect(requiresResidency("RESIDENCY_STATUS: Account owners must be residents of Australia")).toBe(true);
+    expect(requiresResidency("MIN_AGE: 18")).toBe(false);
+    expect(requiresResidency(null)).toBe(false);
+    const before = (await scan()).coverage;
+    await db.query("UPDATE financial_products SET conditions = 'RESIDENCY_STATUS: residents only' WHERE country_iso3 = 'GBR'");
+    const abroad = (await scan()).coverage;
+    expect(abroad.residencyExcluded).toBeGreaterThan(0);
+    expect(abroad.depositOffers).toBeLessThan(before.depositOffers);
+    expect((await scan({ residence: "GBR", base: "GBP" })).coverage.residencyExcluded).toBe(0);
+    await db.query("UPDATE financial_products SET conditions = NULL WHERE country_iso3 = 'GBR'");
+  });
+  it("finds nothing without data", async () => {
+    const r = await scan({ includeSimulated: false });
+    expect([r.own.offers.length, r.borrowed.offers.length]).toEqual([0, 0]);
+  });
+});
+
+describe("scanner deployed ahead of its migration", () => {
+  it("hides foreign bank offers when residency conditions cannot be known", async () => {
+    const old = await createDb();
+    await migrate(old);
+    await seedReference(old);
+    await seedFixtures(old);
+    await old.exec("ALTER TABLE financial_products DROP COLUMN conditions; ALTER TABLE financial_products DROP COLUMN comparison_rate");
+    const r = await scanOpportunitiesGlobal(old, {
+      base: "USD", residence: "USA", capital: 20000, months: 12, customer: "individual", risk: "very_high", loanAmount: 20000,
+      maxLoanRate: 0.3, repayment: "amortizing", spread: 0.005, taxRate: 0, accessibleOnly: false, includeSimulated: true, daily: null,
+    });
+    const banks = [...r.own.offers, ...r.borrowed.offers, ...r.misses].flatMap((o) => [o.deposit, o.loan]).filter((l) => l?.kind === "Bank offer");
+    expect(banks.every((l) => l!.country === "USA")).toBe(true);
+    expect(r.coverage.residencyExcluded).toBeGreaterThan(0);
     await old.close();
   });
 });

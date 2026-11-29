@@ -51,13 +51,16 @@ function entry<T extends { rate: string }>(rates: T[]): T | undefined {
 export function toProducts(bankId: string, bankName: string, base: string, p: any) {
   const eligibility: string[] = (p.eligibility ?? []).map((e: any) => e.eligibilityType);
   const business = eligibility.includes("BUSINESS") || p.productCategory === "BUSINESS_LOANS" || /business|corporate/i.test(p.name);
+  const conditions = (p.eligibility ?? [])
+    .map((e: any) => [e.eligibilityType, e.additionalValue, e.additionalInfo].filter((x) => String(x ?? "").trim()).join(": "))
+    .filter(Boolean).join("; ").slice(0, 600) || null;
   const out: Record<string, any>[] = [];
   const make = (suffix: string, fields: Record<string, any>) =>
     out.push({
       id: `${bankId}-${p.productId}${suffix}`.toLowerCase().replace(/[^a-z0-9-]/g, "-"), bank_id: bankId, issuer_name: bankName, country_iso3: "AUS",
       currency_code: "AUD", name: p.name, rate_basis: "APR", compounding: "simple", rate_type: null, is_promotional: false, maturity_months: null,
       min_amount: null, max_amount: null, upfront_fee: null, annual_fee: null, withdrawal_restrictions: null, early_termination: null,
-      tax_treatment: "Not specified by the source", repayment_terms: null, deposit_insured: "unknown", effective_date: p.lastUpdated?.slice(0, 10) ?? null,
+      tax_treatment: "Not specified by the source", repayment_terms: null, comparison_rate: null, conditions, deposit_insured: "unknown", effective_date: p.lastUpdated?.slice(0, 10) ?? null,
       last_verified_at: today(), source_id: "cdr_au", source_url: p.additionalInformation?.overviewUri || p.applicationUri || `${base}/cds-au/v1/banking/products`,
       data_class: "verified_institutional", business, ...fields,
     });
@@ -108,6 +111,9 @@ export function toProducts(bankId: string, bankName: string, base: string, p: an
       const fixed = key.startsWith("fixed");
       make(`-${key}`, {
         category, name: `${p.name} · ${fixed ? `fixed${key.endsWith("x") ? "" : ` ${key.slice(6)} months`}` : "variable"}`,
+        comparison_rate: Number(r.comparisonRate) > 0 ? Number(r.comparisonRate) : null,
+        // For fixed-rate personal and business loans the fixed period is the offered term.
+        maturity_months: fixed && category !== "mortgage" && !key.endsWith("x") ? Number(key.slice(6)) : null,
         interest_rate: Number(r.rate), rate_type: fixed ? "fixed" : "floating", compounding: "monthly", deposit_insured: "not_applicable",
         repayment_terms: "Lowest advertised rate for this type. Loan term, fees and your pricing tier are not captured",
       });

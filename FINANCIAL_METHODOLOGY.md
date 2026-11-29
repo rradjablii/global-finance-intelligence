@@ -86,6 +86,43 @@ or treaty tax rules, bid/ask from markets, hedge mismatch under variable rates.
 **Precision.** Interest accrual uses 34-digit decimals; conversion and statistics use double
 precision. Rounding is for display only.
 
+## Opportunity discovery (`services/scanner.ts`, `core/cashflow.ts`, `core/risk.ts`)
+**Sources.** Deposits: bank-published products and government securities (offers), national
+average deposit rates (leads). Loans: bank-published personal or business loans excluding
+purpose-restricted ones, consumer-credit averages (euro area, US), World Bank average lending
+rates elsewhere, and a user's own offer. Mortgage, policy and market rates are never used.
+Products whose published conditions mention residency or citizenship are excluded for people
+living elsewhere (a text match, so confirm with the bank).
+
+**Offers vs leads.** A result counts as an opportunity only if every side is a published
+offer, a government security or the user's own offer. Anything using an average is listed
+separately as a research lead.
+
+**Borrow and deposit.** Net loan proceeds are converted and deposited. Each monthly payment is
+converted at that month's rate; the deposit returns at maturity; any debt then outstanding is
+repaid from it. Every flow is deflated to the start: `real = Σ flow_m / CPI^(m/H)`. Cost uses
+the published comparison rate where available. "Own money needed" is the peak cumulative
+shortfall. The annual figure is real profit per year on the amount borrowed; no internal rate
+of return is shown for flows where it is meaningless. Own-money cases use the deposit engine
+and are compared with holding cash.
+
+**Headline basis (cautious).** Adverse 36-month currency trends repeat; favourable ones are
+ignored. **Pessimistic** is the worse of that and −1σ over the term; for pegged pairs it is an
+assumed 20% devaluation. Break-even is the deposit-currency move giving zero real profit.
+
+**Risk** is the worst single factor: no conversion Low; volatility <5% Low, <10% Moderate,
+<20% High, else Very high; pegged High; a fall over 10% a year Very high; country score ≥60
+Low, ≥45 Moderate, ≥30 High, else Very high; unconfirmed deposit protection or use of an
+average Moderate; rate far above the money market High; borrowing at least Moderate, and High
+with currency exposure.
+
+**Ranking** is by cautious real profit among results within the chosen risk limit, at most two
+per currency pair. Liquidity and bank score are shown or warned about, not ranked on.
+
+**Limits.** Conversion spread is an assumption; tax is zero unless entered; fees outside a
+comparison rate, early-repayment charges, collateral, credit approval and investment-use
+restrictions are not modelled.
+
 ## Covered interest parity
 `F = S × (1 + r_d·t) / (1 + r_f·t)`. The two round trips use the correct bid/ask side and
 subtract transaction costs. No forward quotes are connected, so the scanner currently shows nothing here. Only 3-month tenors are scanned; money-market bid/ask is assumed

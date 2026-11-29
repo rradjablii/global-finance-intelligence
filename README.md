@@ -3,7 +3,8 @@
 *Where Capital Finds Its Opportunity.*
 
 A local-first financial research platform: country, bank and product intelligence, an
-opportunity scanner, risk and stress analysis, a quantitative lab, a real-return and carry engine, and exportable reports.
+opportunity scanner, risk and stress analysis, a quantitative lab, a real-return and carry engine, automatic deposit and borrow-and-deposit
+discovery, and exportable reports.
 
 > All values come from public official or bank-published sources; the app contains no
 > simulated data. Coverage is partial and uneven (see DATA_SOURCES.md). Nothing

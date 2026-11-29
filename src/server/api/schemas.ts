@@ -18,6 +18,23 @@ export const assumptionsSchema = z.object({
   fundingMargin: num(0, 0.5).default(DEFAULT_ASSUMPTIONS.fundingMargin),
 });
 
+export const scanQuery = z.object({
+  base: code3.default("USD"),
+  residence: code3.default("USA"),
+  capital: num(100, 1e11).default(10_000),
+  months: z.coerce.number().int().min(1).max(60).default(12),
+  customer: z.enum(["individual", "business"]).default("individual"),
+  risk: z.enum(["low", "moderate", "high", "very_high"]).default("moderate"),
+  loanAmount: num(100, 1e11).default(10_000),
+  maxLoanRate: num(0, 2).default(0.15),
+  repayment: z.enum(["amortizing", "interest_only", "bullet", "balloon"]).default("amortizing"),
+  spread: num(0, 0.1).default(0.005),
+  taxRate: num(0, 0.9).default(0),
+  accessibleOnly: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
+  ownLoanRate: num(0, 2).optional(),
+  ownLoanCountry: code3.optional(),
+});
+
 export const contextQuery = z.object({
   base: code3,
   residence: code3,

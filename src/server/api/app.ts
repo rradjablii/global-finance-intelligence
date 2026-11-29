@@ -15,6 +15,7 @@ import { scanOpportunities } from "../services/opportunities.ts";
 import { rateFinder } from "../services/finder.ts";
 import { realReturnContext } from "../services/realreturn.ts";
 import { ecbDaily } from "../services/spot.ts";
+import { scanOpportunitiesGlobal } from "../services/scanner.ts";
 import { riskMatrix, stressOpportunities } from "../services/risk.ts";
 import { buildReport, toCsv, toPdf } from "../services/reports.ts";
 import { ingest, INGESTERS, type IngesterId } from "../ingest/index.ts";
@@ -177,6 +178,14 @@ export function createApp(db: Db, config: Config) {
   app.get("/opportunities", async (c) => {
     heavy(client(c));
     return c.json(await scanOpportunities(db, assumptions(c.req.query(), sim(c))));
+  });
+
+  app.get("/scanner", async (c) => {
+    heavy(client(c));
+    const { ownLoanRate, ownLoanCountry, ...q } = S.scanQuery.parse(c.req.query());
+    const daily = config.liveRates ? await ecbDaily().catch(() => null) : null;
+    const ownLoan = ownLoanRate !== undefined && ownLoanCountry ? { rate: ownLoanRate, country: ownLoanCountry } : undefined;
+    return c.json(await scanOpportunitiesGlobal(db, { ...q, ownLoan, daily, includeSimulated: sim(c) }));
   });
 
   app.get("/real-return/context", async (c) => {

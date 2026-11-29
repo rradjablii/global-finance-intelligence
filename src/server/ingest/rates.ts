@@ -25,7 +25,7 @@ const iso3 = new Map(COUNTRIES.map((c) => [c[1], c[0]]));
 export async function mirRates(f: Fetch): Promise<RateRow[]> {
   const out: RateRow[] = [];
   // Household time deposits up to one year; household loans for house purchase.
-  for (const [rate_type, key] of [["deposit_avg", "B.L22.F.R.A.2250.EUR.N"], ["lending_avg", "B.A2C.A.R.A.2250.EUR.N"]]) {
+  for (const [rate_type, key] of [["deposit_avg", "B.L22.F.R.A.2250.EUR.N"], ["lending_avg", "B.A2C.A.R.A.2250.EUR.N"], ["consumer_loan", "B.A2B.A.R.A.2250.EUR.N"]]) {
     for (const r of await ecbCsv(f, `MIR/M.${EURO.join("+")}.${key}?startPeriod=2016-01`)) {
       const date = endOfMonth(r.TIME_PERIOD);
       if (r.OBS_VALUE === "" || !iso3.has(r.REF_AREA) || date > today()) continue;
@@ -88,6 +88,7 @@ export async function fredRates(f: Fetch, key: string): Promise<{ rows: RateRow[
   }
   await add("NDR12MCD", "USD", "USA", "deposit_avg");
   await add("MORTGAGE30US", "USD", "USA", "lending_avg");
+  await add("TERMCBPER24NS", "USD", "USA", "consumer_loan");
   return { rows, missing };
 }
 
